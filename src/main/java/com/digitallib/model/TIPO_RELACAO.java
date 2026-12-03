@@ -1,7 +1,13 @@
 package com.digitallib.model;
 
 public enum TIPO_RELACAO {
-    ESTUDADO_EM ("Estudado em");
+    ESTUDADO_EM ("Estudado em"),
+    REFERENCIADO_EM ("Referenciado em"),
+    TRADUZIDO_EM ("Traduzido em"),
+    PUBLICADO_EM ("Publicado em"),
+    VERSAO_DE ("Versão de"),
+    RASCUNHO_DE ("Rascunho de"),
+    OUTRA ("Outra");
 
     String name;
 

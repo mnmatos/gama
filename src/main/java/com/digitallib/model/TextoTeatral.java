@@ -8,7 +8,9 @@ public class TextoTeatral {
     int cenas;
     String resumo;
 
-    List<String> palavrasChave;
+    // Somente leitura de JSONs antigos; palavras-chave agora ficam em Documento
+    private List<String> legacyKeywords;
+
 
     public int getQuantidadePersonagem() {
         return quantidadePersonagem;
@@ -42,11 +44,11 @@ public class TextoTeatral {
         this.resumo = resumo;
     }
 
-    public List<String> getPalavrasChave() {
-        return palavrasChave;
+    public List<String> legacyKeywords() {
+        return legacyKeywords;
     }
-
-    public void setPalavrasChave(List<String> palavrasChave) {
-        this.palavrasChave = palavrasChave;
+    @com.fasterxml.jackson.annotation.JsonSetter("palavrasChave")
+    public void readLegacyKeywords(List<String> keywords) {
+        this.legacyKeywords = keywords;
     }
 }

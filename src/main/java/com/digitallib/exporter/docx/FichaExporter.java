@@ -301,9 +301,8 @@ public class FichaExporter extends BaseFileExporter {
                 yield (t == null || t.getResumo() == null) ? "" : t.getResumo();
             }
             case TEXTO_TEATRAL_PALAVRAS_CHAVE -> {
-                TextoTeatral t = doc.getTextoTeatro();
-                if (t == null || t.getPalavrasChave() == null || t.getPalavrasChave().isEmpty()) yield "";
-                yield createKeywordsString(t.getPalavrasChave());
+                if (doc.getPalavrasChave() == null || doc.getPalavrasChave().isEmpty()) yield "";
+                yield createKeywordsString(doc.getPalavrasChave());
             }
             case LITERAL -> nvl(field.getLiteralValue());
         };

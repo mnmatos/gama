@@ -4,6 +4,8 @@ import com.digitallib.exception.ReferenceBlockBuilderException;
 import com.digitallib.manager.EntityManager;
 import com.digitallib.model.*;
 import com.digitallib.model.entity.Entity;
+import com.digitallib.model.entity.Local;
+import com.digitallib.model.entity.Pessoa;
 import com.digitallib.model.entity.EntityType;
 import com.digitallib.reference.Reference;
 import org.apache.logging.log4j.LogManager;
@@ -25,8 +27,8 @@ class InterviewReferenceGeneratorTest {
 
     @Test
     void generate() throws ReferenceBlockBuilderException {
-        Entity fakeLocal = new Entity(EntityType.LOCAL, "Feira de Santana", "", "5");
-        Entity fakeAuthor = new Entity(EntityType.PESSOA, "Leolindo Guimarães", "for unit test", "1");
+        Entity fakeLocal = new Local("Feira de Santana", "", "5");
+        Entity fakeAuthor = new Pessoa("Leolindo Guimarães", "for unit test", "1");
 
         try (MockedStatic<EntityManager> mockedEntityManager = mockStatic(EntityManager.class)) {
             mockedEntityManager.when(() -> EntityManager.getEntryById("5")).thenReturn(fakeLocal);
