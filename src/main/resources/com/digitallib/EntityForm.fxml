@@ -14,7 +14,7 @@
             <padding><Insets top="10" right="10" bottom="10" left="10"/></padding>
             <Label text="Nome"/>
             <TextField fx:id="nameField"/>
-            <VBox fx:id="generoBox" spacing="10">
+            <VBox fx:id="pessoaBox" spacing="10">
                 <Label text="Gênero"/>
                 <ComboBox fx:id="generoCombo" maxWidth="Infinity"/>
             </VBox>

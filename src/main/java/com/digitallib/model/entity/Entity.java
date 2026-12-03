@@ -1,99 +1,51 @@
 package com.digitallib.model.entity;
-
-import java.time.LocalDate;
-
-public class Entity {
-    EntityType type;
-    String name;
-
-    String description;
-    String id;
-
-    // Campos específicos para Pessoa (Autor e Pessoa consolidados)
-    String genero;
-    LocalDate dataNascimento;
-    LocalDate dataObito;
-    String localNascimento;
-
-    public Entity() {
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonSubTypes;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
+/**
+ * Base das entidades do repositório. O tipo concreto é decidido pelo campo
+ * "type" do JSON, o que mantém compatível o formato dos arquivos já gravados.
+ */
+@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.EXISTING_PROPERTY, property = "type")
+@JsonSubTypes({
+        @JsonSubTypes.Type(value = Pessoa.class, name = "PESSOA"),
+        @JsonSubTypes.Type(value = Instituicao.class, name = "INSTITUICAO"),
+        @JsonSubTypes.Type(value = Local.class, name = "LOCAL")
+})
+@JsonIgnoreProperties(ignoreUnknown = true)
+public abstract class Entity {
+    private final EntityType type;
+    private String name;
+    private String description;
+    private String id;
+    protected Entity(EntityType type) {
+        this.type = type;
     }
-
-    public Entity(EntityType type, String name, String description, String id) {
+    protected Entity(EntityType type, String name, String description, String id) {
         this.type = type;
         this.name = name;
         this.description = description;
         this.id = id;
     }
-
-    public Entity(EntityType type, String name, String description) {
-        this.type = type;
-        this.name = name;
-        this.description = description;
-    }
-
-    public String getId() {
-        return id;
-    }
-
-    public void setId(String id) {
-        this.id = id;
-    }
-
-    public String getDescription() {
-        return description;
-    }
-
-    public void setDescription(String description) {
-        this.description = description;
-    }
-
-    public String getName() {
-        return name;
-    }
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
     public EntityType getType() {
         return type;
     }
-
-    public void setType(EntityType type) {
-        this.type = type;
+    public String getId() {
+        return id;
     }
-
-    // Getters e setters para campos de Pessoa
-    public String getGenero() {
-        return genero;
+    public void setId(String id) {
+        this.id = id;
     }
-
-    public void setGenero(String genero) {
-        this.genero = genero;
+    public String getDescription() {
+        return description;
     }
-
-    public LocalDate getDataNascimento() {
-        return dataNascimento;
+    public void setDescription(String description) {
+        this.description = description;
     }
-
-    public void setDataNascimento(LocalDate dataNascimento) {
-        this.dataNascimento = dataNascimento;
+    public String getName() {
+        return name;
     }
-
-    public LocalDate getDataObito() {
-        return dataObito;
-    }
-
-    public void setDataObito(LocalDate dataObito) {
-        this.dataObito = dataObito;
-    }
-
-    public String getLocalNascimento() {
-        return localNascimento;
-    }
-
-    public void setLocalNascimento(String localNascimento) {
-        this.localNascimento = localNascimento;
+    public void setName(String name) {
+        this.name = name;
     }
 }
-

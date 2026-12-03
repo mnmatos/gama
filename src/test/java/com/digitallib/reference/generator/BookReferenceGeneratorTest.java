@@ -7,6 +7,8 @@ import com.digitallib.model.DataDocumento;
 import com.digitallib.model.Documento;
 import com.digitallib.model.SubClasse;
 import com.digitallib.model.entity.Entity;
+import com.digitallib.model.entity.Local;
+import com.digitallib.model.entity.Pessoa;
 import com.digitallib.model.entity.EntityType;
 import com.digitallib.reference.Reference;
 import org.apache.logging.log4j.LogManager;
@@ -26,8 +28,8 @@ class BookReferenceGeneratorTest {
 
     @Test
     void generate() throws ReferenceBlockBuilderException {
-        Entity fakeLocal = new Entity(EntityType.LOCAL, "Feira de Santana", "", "5");
-        Entity fakeAuthor = new Entity(EntityType.PESSOA, "Alcina Dantas", "for unit test", "-999");
+        Entity fakeLocal = new Local("Feira de Santana", "", "5");
+        Entity fakeAuthor = new Pessoa("Alcina Dantas", "for unit test", "-999");
 
         try (MockedStatic<EntityManager> mockedEntityManager = mockStatic(EntityManager.class)) {
             mockedEntityManager.when(() -> EntityManager.getEntryById("5")).thenReturn(fakeLocal);
