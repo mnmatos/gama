@@ -17,6 +17,12 @@
             <VBox fx:id="pessoaBox" spacing="10">
                 <Label text="Gênero"/>
                 <ComboBox fx:id="generoCombo" maxWidth="Infinity"/>
+                <Label text="Data de nascimento"/>
+                <DatePicker fx:id="dataNascimentoPicker" maxWidth="Infinity"/>
+                <Label text="Data de óbito"/>
+                <DatePicker fx:id="dataObitoPicker" maxWidth="Infinity"/>
+                <Label text="Local de nascimento"/>
+                <TextField fx:id="localNascimentoField"/>
             </VBox>
             <Label text="Descrição"/>
             <TextArea fx:id="descField" VBox.vgrow="ALWAYS"/>
