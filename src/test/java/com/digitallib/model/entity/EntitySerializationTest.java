@@ -21,6 +21,14 @@ class EntitySerializationTest {
         assertEquals(Genero.NAO_DEFINIDO, p.getGenero());
     }
     @Test
+    void readsLegacyAutorAsPessoa() throws Exception {
+        Entity e = JsonGenerator.GenerateEntityFromJson("{\"type\":\"AUTOR\",\"name\":\"Ana\",\"description\":\"d\",\"id\":\"0\"}");
+        Pessoa p = assertInstanceOf(Pessoa.class, e);
+        assertEquals(EntityType.PESSOA, p.getType());
+        assertTrue(JsonGenerator.GenerateJsonFromDoc(p).contains("\"type\":\"PESSOA\""));
+    }
+
+    @Test
     void readsOtherTypes() throws Exception {
         assertInstanceOf(Local.class, JsonGenerator.GenerateEntityFromJson("{\"type\":\"LOCAL\",\"name\":\"X\",\"id\":\"2\"}"));
         assertInstanceOf(Instituicao.class, JsonGenerator.GenerateEntityFromJson("{\"type\":\"INSTITUICAO\",\"name\":\"X\",\"id\":\"3\"}"));

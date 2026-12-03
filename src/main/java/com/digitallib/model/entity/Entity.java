@@ -9,6 +9,7 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.EXISTING_PROPERTY, property = "type")
 @JsonSubTypes({
         @JsonSubTypes.Type(value = Pessoa.class, name = "PESSOA"),
+        @JsonSubTypes.Type(value = Pessoa.class, name = "AUTOR"), // legado: lido como Pessoa e regravado como PESSOA
         @JsonSubTypes.Type(value = Instituicao.class, name = "INSTITUICAO"),
         @JsonSubTypes.Type(value = Local.class, name = "LOCAL")
 })
