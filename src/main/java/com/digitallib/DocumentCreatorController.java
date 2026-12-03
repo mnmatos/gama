@@ -84,8 +84,10 @@ public class DocumentCreatorController implements Initializable {
     @FXML private Spinner<Integer> teatroAtoSpinner;
     @FXML private Spinner<Integer> teatroCenaSpinner;
     @FXML private TextArea teatroResumoText;
-    @FXML private TextField teatroKeywordInput;
-    @FXML private ListView<String> teatroKeywordList;
+    @FXML private TextField keywordInput;
+    @FXML private ListView<String> keywordList;
+    @FXML private TextField secaoField;
+    @FXML private TextField temaField;
 
     @FXML private ComboBox<TIPO_RELACAO> linkDropDown;
     @FXML private TextField linkCodeField;
@@ -398,6 +400,10 @@ public class DocumentCreatorController implements Initializable {
                 loadTeatro(doc.getTextoTeatro());
             }
             testimonyField.setText(doc.getTestemunho());
+            secaoField.setText(doc.getSecao());
+            temaField.setText(doc.getTema());
+            keywordList.getItems().setAll(
+                    doc.getPalavrasChave() != null ? doc.getPalavrasChave() : Collections.<String>emptyList());
 
             // Links
             if (doc.getTrabalhosRelacionados() != null) {
@@ -416,9 +422,6 @@ public class DocumentCreatorController implements Initializable {
          teatroAtoSpinner.getValueFactory().setValue(teatro.getAtos());
          teatroCenaSpinner.getValueFactory().setValue(teatro.getCenas());
          teatroResumoText.setText(teatro.getResumo());
-         if (teatro.getPalavrasChave() != null) {
-             teatroKeywordList.getItems().setAll(teatro.getPalavrasChave());
-         }
     }
 
     public Documento getDocumento() throws ValidationException {
@@ -497,6 +500,9 @@ public class DocumentCreatorController implements Initializable {
         documento.setInfoAdicionais(info);
 
         documento.setTestemunho(testimonyField.getText());
+        documento.setSecao(secaoField.getText());
+        documento.setTema(temaField.getText());
+        documento.setPalavrasChave(new ArrayList<>(keywordList.getItems()));
 
         // Teatro
         if (tabPane.getTabs().contains(teatroTab)) {
@@ -505,7 +511,6 @@ public class DocumentCreatorController implements Initializable {
             teatro.setAtos(teatroAtoSpinner.getValue());
             teatro.setCenas(teatroCenaSpinner.getValue());
             teatro.setResumo(teatroResumoText.getText());
-            teatro.setPalavrasChave(new ArrayList<>(teatroKeywordList.getItems()));
             documento.setTextoTeatro(teatro);
         } else {
             documento.setTextoTeatro(null);
@@ -910,17 +915,17 @@ public class DocumentCreatorController implements Initializable {
         }
     }
 
-    @FXML private void handleTeatroAddKeyword() {
-        String kw = teatroKeywordInput.getText().trim();
+    @FXML private void handleAddKeyword() {
+        String kw = keywordInput.getText().trim();
         if (!kw.isEmpty()) {
-            teatroKeywordList.getItems().add(kw);
-            teatroKeywordInput.clear();
+            keywordList.getItems().add(kw);
+            keywordInput.clear();
         }
     }
 
-    @FXML private void handleTeatroRemoveKeyword() {
-        int idx = teatroKeywordList.getSelectionModel().getSelectedIndex();
-        if (idx >= 0) teatroKeywordList.getItems().remove(idx);
+    @FXML private void handleRemoveKeyword() {
+        int idx = keywordList.getSelectionModel().getSelectedIndex();
+        if (idx >= 0) keywordList.getItems().remove(idx);
     }
 
 }

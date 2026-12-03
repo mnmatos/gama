@@ -291,14 +291,26 @@
 
                             <Label text="Resumo"/>
                             <TextArea fx:id="teatroResumoText" prefRowCount="5"/>
+                        </VBox>
+                    </Tab>
+
+                    <!-- Tab: Outros -->
+                    <Tab text="Outros" fx:id="outrosTab">
+                        <VBox spacing="10">
+                            <padding><Insets top="10" right="10" bottom="10" left="10"/></padding>
+
+                            <Label text="Seção"/>
+                            <TextField fx:id="secaoField"/>
+                            <Label text="Tema"/>
+                            <TextField fx:id="temaField"/>
 
                             <Label text="Palavras-chave"/>
                             <HBox spacing="5">
-                                <TextField fx:id="teatroKeywordInput" HBox.hgrow="ALWAYS"/>
-                                <Button text="Adicionar" onAction="#handleTeatroAddKeyword"/>
+                                <TextField fx:id="keywordInput" HBox.hgrow="ALWAYS"/>
+                                <Button text="Adicionar" onAction="#handleAddKeyword"/>
                             </HBox>
-                            <ListView fx:id="teatroKeywordList" prefHeight="100"/>
-                            <Button text="Remover Keyword" onAction="#handleTeatroRemoveKeyword"/>
+                            <ListView fx:id="keywordList" prefHeight="100"/>
+                            <Button text="Remover Keyword" onAction="#handleRemoveKeyword"/>
                         </VBox>
                     </Tab>
 

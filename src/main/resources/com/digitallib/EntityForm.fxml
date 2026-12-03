@@ -7,13 +7,17 @@
 <DialogPane xmlns="http://javafx.com/javafx"
             xmlns:fx="http://javafx.com/fxml"
             fx:controller="com.digitallib.EntityFormController"
-            prefHeight="300.0" prefWidth="400.0">
+            prefHeight="480.0" prefWidth="400.0">
 
     <content>
         <VBox spacing="10">
             <padding><Insets top="10" right="10" bottom="10" left="10"/></padding>
             <Label text="Nome"/>
             <TextField fx:id="nameField"/>
+            <VBox fx:id="generoBox" spacing="10">
+                <Label text="Gênero"/>
+                <ComboBox fx:id="generoCombo" maxWidth="Infinity"/>
+            </VBox>
             <Label text="Descrição"/>
             <TextArea fx:id="descField" VBox.vgrow="ALWAYS"/>
         </VBox>

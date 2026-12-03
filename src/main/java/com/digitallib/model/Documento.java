@@ -139,6 +139,15 @@ public class Documento {
     @JsonProperty("texto_teatral")
     TextoTeatral textoTeatro;
 
+    @JsonProperty("palavrasChave")
+    List<String> palavrasChave;
+
+    @JsonProperty("secao")
+    String secao;
+
+    @JsonProperty("tema")
+    String tema;
+
     @JsonProperty("transcriptions")
     java.util.Map<String, TranscriptionRecord> transcriptions = new java.util.LinkedHashMap<>();
 
@@ -420,6 +429,35 @@ public class Documento {
 
     public void setTextoTeatro(TextoTeatral textoTeatro) {
         this.textoTeatro = textoTeatro;
+        // Compatibilidade: palavras-chave antigas ficavam dentro de texto_teatral
+        if (textoTeatro != null && textoTeatro.legacyKeywords() != null
+                && (palavrasChave == null || palavrasChave.isEmpty())) {
+            palavrasChave = new ArrayList<>(textoTeatro.legacyKeywords());
+        }
+    }
+
+    public List<String> getPalavrasChave() {
+        return palavrasChave;
+    }
+
+    public void setPalavrasChave(List<String> palavrasChave) {
+        this.palavrasChave = palavrasChave;
+    }
+
+    public String getSecao() {
+        return secao;
+    }
+
+    public void setSecao(String secao) {
+        this.secao = secao;
+    }
+
+    public String getTema() {
+        return tema;
+    }
+
+    public void setTema(String tema) {
+        this.tema = tema;
     }
 
     public static boolean isInteger(String str) {
