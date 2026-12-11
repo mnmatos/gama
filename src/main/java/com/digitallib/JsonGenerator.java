@@ -14,13 +14,13 @@ import org.apache.logging.log4j.Logger;
 public class JsonGenerator {
 
     static Logger logger = LogManager.getLogger();
+    private static final ObjectMapper MAPPER = new ObjectMapper()
+            .registerModule(new JavaTimeModule())
+            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
 
     public static String GenerateJsonFromDoc(Object obj) throws RepositoryException {
-        ObjectMapper mapper = new ObjectMapper();
-        mapper.registerModule(new JavaTimeModule());
-        mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
         try {
-            String jsonString = mapper.writeValueAsString(obj);
+            String jsonString = MAPPER.writeValueAsString(obj);
             logger.debug(jsonString);
             return jsonString;
         } catch (JsonProcessingException e) {
@@ -29,33 +29,24 @@ public class JsonGenerator {
     }
 
     public static Documento GenerateDocFromJson(String jsonText) throws RepositoryException {
-        ObjectMapper mapper = new ObjectMapper();
-        mapper.registerModule(new JavaTimeModule());
-        mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
         try {
-            return mapper.readValue(jsonText, Documento.class);
+            return MAPPER.readValue(jsonText, Documento.class);
         } catch (JsonProcessingException e) {
             throw new RepositoryException("Failed to deserialize Documento from JSON: " + e.getOriginalMessage(), e);
         }
     }
 
     public static Entity GenerateEntityFromJson(String jsonText) throws RepositoryException {
-        ObjectMapper mapper = new ObjectMapper();
-        mapper.registerModule(new JavaTimeModule());
-        mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
         try {
-            return mapper.readValue(jsonText, Entity.class);
+            return MAPPER.readValue(jsonText, Entity.class);
         } catch (JsonProcessingException e) {
             throw new RepositoryException("Failed to deserialize Entity from JSON: " + e.getOriginalMessage(), e);
         }
     }
 
     public static MultiSourcedDocument GenerateMultiSourcedDocumentFromJson(String jsonText) throws RepositoryException {
-        ObjectMapper mapper = new ObjectMapper();
-        mapper.registerModule(new JavaTimeModule());
-        mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
         try {
-            return mapper.readValue(jsonText, MultiSourcedDocument.class);
+            return MAPPER.readValue(jsonText, MultiSourcedDocument.class);
         } catch (JsonProcessingException e) {
             throw new RepositoryException("Failed to deserialize MultiSourcedDocument from JSON: " + e.getOriginalMessage(), e);
         }

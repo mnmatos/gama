@@ -108,7 +108,7 @@ public class EntityManager {
 
     public static Entity getEntryById (String codigo) throws EntityNotFoundException {
         if (codigo == null) return null;
-        List<Entity> entitiesList = getEntries().stream().filter(d -> d.getId().startsWith(codigo)).collect(Collectors.toList());
+        List<Entity> entitiesList = getEntries().stream().filter(d -> codigo.equals(d.getId())).collect(Collectors.toList());
         if(entitiesList.size()==0) throw new EntityNotFoundException("Entity not found for code " + codigo);
         return entitiesList.get(0);
     }
@@ -119,8 +119,7 @@ public class EntityManager {
 
     public static List<Entity> getEntries (){
         List<Entity> entries = new ArrayList<>();
-        try {
-            Stream<Path> paths = getPathStream();
+        try (Stream<Path> paths = getPathStream()) {
             paths.filter(Files::isRegularFile).filter((path) -> path.toString().endsWith("json")).forEach(javaPath -> {
                 try {
                     entries.add(getDoc(javaPath));

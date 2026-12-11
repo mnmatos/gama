@@ -46,8 +46,12 @@ public class CategoryManager {
             logger.log(Level.INFO,"Classes config file not found. Using default.");
         }
 
-        Yaml yaml = new Yaml();
-        return yaml.loadAs(inputStream, CategoryMapper.class);
+        try (InputStream config = inputStream) {
+            Yaml yaml = new Yaml();
+            return yaml.loadAs(config, CategoryMapper.class);
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed to close classes configuration", e);
+        }
     }
 
     private static FileInputStream LoadConfigAsStream() throws FileNotFoundException {

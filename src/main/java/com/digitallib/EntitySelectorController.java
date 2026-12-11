@@ -77,20 +77,7 @@ public class EntitySelectorController implements Initializable {
 
     private void openEntityForm(Entity entity) {
         try {
-            FXMLLoader loader = new FXMLLoader(getClass().getResource("/com/digitallib/EntityForm.fxml"));
-            DialogPane pane = loader.load();
-            EntityFormController controller = loader.getController();
-
-            if (entity != null) controller.setEntity(entity);
-            else controller.setType(type);
-
-            Dialog<ButtonType> dialog = new Dialog<>();
-            dialog.setDialogPane(pane);
-            dialog.setTitle(entity == null ? "Nova Entidade" : "Editar Entidade");
-
-            Optional<ButtonType> result = dialog.showAndWait();
-            if (result.isPresent() && result.get() == ButtonType.OK) {
-                controller.saveData();
+            if (EntityFormController.showDialog(entity, type, entityListView.getScene().getWindow()).isPresent()) {
                 loadEntities();
             }
         } catch (Exception e) {

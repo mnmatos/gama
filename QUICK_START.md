@@ -149,7 +149,7 @@ mvn install
 
 Ao executar a aplicação, a janela principal exibirá a lista de documentos cadastrados.
 
-*   **Filtros**: Utilize os campos na parte superior para filtrar por código, série ou tipo de testemunho (édito/inédito).
+*   **Filtros**: Utilize os campos na parte superior para filtrar por código, título, série ou tipo de testemunho (édito/inédito). Para recarregar alterações externas no repositório, clique em **"Atualizar"**.
 *   **Adicionar Documento**:
     *   `Arquivo > Adicionar mono-testemunhal` — novo documento de fonte única.
     *   `Arquivo > Adicionar poli-testemunhal` — agrupa múltiplos testemunhos.
