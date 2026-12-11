@@ -147,7 +147,9 @@ public class DocumentCreatorUITest {
 
     @AfterEach
     void tearDown() throws IOException {
-        // Clear project-related system properties so they don't bleed into other tests
+        // Clear the project and its system properties so they don't bleed into other tests
+        // (ProjectManager is a singleton: its project would otherwise stay "NC" for later tests)
+        com.digitallib.manager.ProjectManager.getInstance().setCurrentProject(null);
         System.clearProperty("selected.project.path");
         System.clearProperty("acervo");
         System.clearProperty("code_type");
