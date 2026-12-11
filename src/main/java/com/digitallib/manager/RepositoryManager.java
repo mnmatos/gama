@@ -11,6 +11,7 @@ import org.apache.logging.log4j.Logger;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -28,39 +29,46 @@ public class RepositoryManager {
     public static final String DOCUMENTS_FOLDER = "repo/documents";
     private static Logger logger = LogManager.getLogger();
 
-    /** Documents that failed to deserialize during the last call to {@link #getEntries()}. */
-    private static final List<FailedDocument> failedDocuments = new ArrayList<>();
+    private static volatile List<FailedDocument> failedDocuments = List.of();
 
-    /** Returns a snapshot of documents that failed to load in the last {@link #scanForFailedDocuments()} call. */
+    /** Returns failures from the most recent diagnostic scan. */
     public static List<FailedDocument> getFailedDocuments() {
         return new ArrayList<>(failedDocuments);
     }
 
     /**
-     * Walks the repository once, attempts to deserialize every JSON file, and
-     * records any failures in the internal list returned by {@link #getFailedDocuments()}.
-     * <p>
-     * This is intentionally <b>separate</b> from {@link #getEntries()} so that the
-     * normal refresh cycle (which is called on every table refresh) is not burdened
-     * with the extra I/O of building the failure list. Call this method once at
-     * project startup or when the user explicitly requests a re-scan.
+     * Re-scans documents and records failures for the repair interface.
      */
     public static void scanForFailedDocuments() {
-        failedDocuments.clear();
+        getEntriesWithFailures();
+    }
+
+    /** Loads documents and records failures in a single repository traversal. */
+    public static List<Documento> getEntriesWithFailures() {
+        List<Documento> documentos = new ArrayList<>();
+        List<FailedDocument> failures = new ArrayList<>();
         try (Stream<Path> paths = Files.walk(getRepoPath())) {
             paths.filter(Files::isRegularFile).filter(p -> p.toString().endsWith("json")).forEach(javaPath -> {
+                String raw;
                 try {
-                    getDoc(javaPath); // attempt deserialization; discard result
+                    raw = Files.readString(javaPath, StandardCharsets.UTF_8);
+                } catch (IOException e) {
+                    logger.warn("Failed to read document at path: " + javaPath, e);
+                    failures.add(new FailedDocument(javaPath.toString(), "", e.getMessage()));
+                    return;
+                }
+                try {
+                    documentos.add(JsonGenerator.GenerateDocFromJson(raw));
                 } catch (RepositoryException e) {
                     logger.warn("Failed to read document at path: " + javaPath, e);
-                    String raw = "";
-                    try { raw = new String(Files.readAllBytes(javaPath), StandardCharsets.UTF_8); } catch (Exception ignored) {}
-                    failedDocuments.add(new FailedDocument(javaPath.toString(), raw, e.getMessage()));
+                    failures.add(new FailedDocument(javaPath.toString(), raw, e.getMessage()));
                 }
             });
-        } catch (Exception e) {
-            logger.error("Erro ao escanear documentos no repositório", e);
+        } catch (IOException | UncheckedIOException e) {
+            throw new IllegalStateException("Erro ao escanear documentos no repositório", e);
         }
+        failedDocuments = List.copyOf(failures);
+        return documentos;
     }
 
     public static void addEntry(Documento documento, List<File> files) throws RepositoryException {

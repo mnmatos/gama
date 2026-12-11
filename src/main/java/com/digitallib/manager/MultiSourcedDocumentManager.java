@@ -112,8 +112,7 @@ public class MultiSourcedDocumentManager {
 
     public static List<MultiSourcedDocument> getEntries() {
         List<MultiSourcedDocument> entries = new ArrayList<>();
-        try {
-            Stream<Path> paths = getPathStream();
+        try (Stream<Path> paths = getPathStream()) {
             paths.filter(Files::isRegularFile).filter((path) -> path.toString().endsWith("json")).forEach(javaPath -> {
                 try {
                     entries.add(getDoc(javaPath));

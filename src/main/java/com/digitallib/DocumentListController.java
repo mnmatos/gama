@@ -12,12 +12,15 @@ import com.digitallib.manager.index.EntityIndexManager;
 import com.digitallib.manager.index.SubClassIndexManager;
 import com.digitallib.model.Documento;
 import com.digitallib.model.MultiSourcedDocument;
-import com.digitallib.model.ui.Filter;
+import com.digitallib.model.entity.Entity;
+import com.digitallib.model.entity.EntityType;
+import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.fxml.Initializable;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.FlowPane;
@@ -46,25 +49,99 @@ public class DocumentListController implements Initializable {
     @FXML private TableColumn<Documento, String> colSerie;
     @FXML private TableColumn<Documento, String> colEncontradoEm;
     @FXML private TableColumn<Documento, String> colAcoes;
+    @FXML private TableColumn<Documento, List<String>> colAutores;
     @FXML private Label projectNameLabel;
     @FXML private HBox failureBanner;
     @FXML private Label failureBannerLabel;
 
+    // Section navigation
+    @FXML private ToggleButton navDocumentos;
+    @FXML private ToggleButton navPessoas;
+    @FXML private ToggleButton navInstituicoes;
+    @FXML private ToggleButton navLocais;
+    @FXML private MenuItem menuDocumentos;
+    @FXML private MenuItem menuPessoas;
+    @FXML private MenuItem menuInstituicoes;
+    @FXML private MenuItem menuLocais;
+    @FXML private Node documentsView;
+    @FXML private Node entityBrowser;
+    @FXML private EntityBrowserController entityBrowserController;
+    private final ToggleGroup navGroup = new ToggleGroup();
 
     private CategoryManager categoryManager = new CategoryManager();
-    private List<Filter> filterList = new ArrayList<>();
+    private List<Documento> documentos = new ArrayList<>();
+    private Map<String, String> groupTitles = new HashMap<>();
+    private Map<String, Entity> entitiesById = new HashMap<>();
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
         projectNameLabel.setText(System.getProperty("selected.project.name"));
+        initializeNavigation();
         initializeFilters();
         initializeTable();
-        refreshTable();
-        // Scan for failed documents once at project open; this is kept separate from
-        // refreshTable() so the normal refresh cycle has no extra overhead.
-        RepositoryManager.scanForFailedDocuments();
+        refreshTable(true);
         updateFailureBanner();
     }
+
+    // ── Section navigation ──────────────────────────────────────────────────
+
+    private void initializeNavigation() {
+        navDocumentos.setUserData(null);
+        navPessoas.setUserData(EntityType.PESSOA);
+        navInstituicoes.setUserData(EntityType.INSTITUICAO);
+        navLocais.setUserData(EntityType.LOCAL);
+        for (ToggleButton nav : List.of(navDocumentos, navPessoas, navInstituicoes, navLocais)) {
+            nav.setToggleGroup(navGroup);
+        }
+        navGroup.selectToggle(navDocumentos);
+        navGroup.selectedToggleProperty().addListener((obs, oldToggle, newToggle) -> {
+            if (newToggle == null) {
+                oldToggle.setSelected(true); // clicking the current section must not leave none selected
+                return;
+            }
+            showSection((EntityType) newToggle.getUserData());
+        });
+
+        // Switching section while a record is being edited would silently drop the edit
+        for (ToggleButton nav : List.of(navDocumentos, navPessoas, navInstituicoes, navLocais)) {
+            nav.disableProperty().bind(entityBrowserController.editingProperty());
+        }
+        for (MenuItem item : List.of(menuDocumentos, menuPessoas, menuInstituicoes, menuLocais)) {
+            item.disableProperty().bind(entityBrowserController.editingProperty());
+        }
+
+        entityBrowserController.setOnOpenDocument(this::openDocumentCreator);
+        entityBrowserController.setOnDataChanged(this::refreshTable);
+        showSection(null);
+    }
+
+    /** Shows the documents (type null) or the entity browser for the given type. */
+    private void showSection(EntityType type) {
+        boolean documents = type == null;
+        if (!documents) entityBrowserController.showType(type);
+        documentsView.setVisible(documents);
+        entityBrowser.setVisible(!documents);
+    }
+
+    private ToggleButton navFor(EntityType type) {
+        return switch (type) {
+            case PESSOA -> navPessoas;
+            case INSTITUICAO -> navInstituicoes;
+            case LOCAL -> navLocais;
+        };
+    }
+
+    /** Opens the entity browser on the given record (e.g. from an author link in the documents table). */
+    private void showEntity(String entityId) {
+        if (entityBrowserController.select(entityId)) {
+            navGroup.selectToggle(navFor(entityBrowserController.getType()));
+        }
+    }
+
+    @FXML private void showDocumentos() { navGroup.selectToggle(navDocumentos); }
+    @FXML private void showPessoas() { navGroup.selectToggle(navPessoas); }
+    @FXML private void showInstituicoes() { navGroup.selectToggle(navInstituicoes); }
+    @FXML private void showLocais() { navGroup.selectToggle(navLocais); }
 
     private void initializeFilters() {
         // Testemunho Filter
@@ -80,12 +157,12 @@ public class DocumentListController implements Initializable {
         classeFilter.getSelectionModel().select(0);
 
         // Listeners
-        filtroCodigo.textProperty().addListener((obs, oldVal, newVal) -> refreshTable());
+        filtroCodigo.textProperty().addListener((obs, oldVal, newVal) -> applyFilters());
         classeFilter.getSelectionModel().selectedIndexProperty().addListener((obs, oldVal, newVal) -> {
             updateTestemunhoVisibility(newVal.intValue());
-            refreshTable();
+            applyFilters();
         });
-        testemunhoFilter.getSelectionModel().selectedIndexProperty().addListener((obs, oldVal, newVal) -> refreshTable());
+        testemunhoFilter.getSelectionModel().selectedIndexProperty().addListener((obs, oldVal, newVal) -> applyFilters());
 
         updateTestemunhoVisibility(classeFilter.getSelectionModel().getSelectedIndex());
     }
@@ -140,25 +217,6 @@ public class DocumentListController implements Initializable {
     }
 
     @FXML
-    public void handleManageEntities() {
-        try {
-            FXMLLoader loader = new FXMLLoader(getClass().getResource("/com/digitallib/EntityManager.fxml"));
-            Stage stage = new Stage();
-            stage.setTitle("Gerenciar Entidades");
-            stage.setScene(new Scene(loader.load()));
-            stage.show();
-            // Entities may have been renamed or removed
-            stage.setOnHidden(e -> refreshTable());
-        } catch (IOException e) {
-            logger.error("Failed to load Entity Manager", e);
-            Alert alert = new Alert(Alert.AlertType.ERROR);
-            alert.setTitle("Error");
-            alert.setContentText("Could not load the entity management window.");
-            alert.showAndWait();
-        }
-    }
-
-    @FXML
     private void handleRefresh() {
         updateTestemunhoVisibility(classeFilter.getSelectionModel().getSelectedIndex());
         refreshTable();
@@ -168,14 +226,36 @@ public class DocumentListController implements Initializable {
         colTradicao.setCellValueFactory(cellData -> {
             String grupoId = cellData.getValue().getGrupo();
             if (grupoId == null) return new SimpleStringProperty("");
-            MultiSourcedDocument msd = MultiSourcedDocumentManager.getEntries().stream()
-                .filter(d -> d.getId().equals(grupoId))
-                .findFirst().orElse(null);
-            return new SimpleStringProperty(msd != null ? msd.getTitulo() : "");
+            return new SimpleStringProperty(groupTitles.getOrDefault(grupoId, ""));
         });
 
         colCodigo.setCellValueFactory(cellData -> new SimpleStringProperty(cellData.getValue().getCodigo()));
         colTitulo.setCellValueFactory(cellData -> new SimpleStringProperty(cellData.getValue().getTitulo()));
+        // Author names link to the person's record in the Pessoas section
+        colAutores.setCellValueFactory(cellData -> new SimpleObjectProperty<>(cellData.getValue().getAutores()));
+        colAutores.setSortable(false);
+        colAutores.setCellFactory(column -> new TableCell<>() {
+            @Override
+            protected void updateItem(List<String> ids, boolean empty) {
+                super.updateItem(ids, empty);
+                if (empty || ids == null || ids.isEmpty()) {
+                    setGraphic(null);
+                    return;
+                }
+                FlowPane flow = new FlowPane(2, 0);
+                flow.prefWrapLengthProperty().bind(getTableColumn().widthProperty());
+                for (String id : ids) {
+                    Entity entity = entitiesById.get(id);
+                    if (entity == null) continue;
+                    Hyperlink link = new Hyperlink(entity.getName());
+                    link.setTooltip(new Tooltip("Ver em Pessoas"));
+                    link.setOnAction(e -> showEntity(id));
+                    flow.getChildren().add(link);
+                }
+                setGraphic(flow);
+            }
+        });
+
         colSerie.setCellValueFactory(cellData -> new SimpleStringProperty(cellData.getValue().getClasseProducao().getDesc()));
         colEncontradoEm.setCellValueFactory(cellData -> new SimpleStringProperty(cellData.getValue().getEncontradoEm()));
 
@@ -225,41 +305,47 @@ public class DocumentListController implements Initializable {
     }
 
     private void refreshTable() {
-        List<Documento> docs = getDocumentosFiltrados();
-        tabelaPoemas.setItems(FXCollections.observableArrayList(docs));
-        numDocField.setText(String.format("Número de documentos: %d", docs.size()));
+        refreshTable(false);
+    }
 
-        // Refresh indexes logic from Swing
+    private void refreshTable(boolean scanFailures) {
+        List<Entity> entities = EntityManager.getEntries();
+        documentos = scanFailures ? RepositoryManager.getEntriesWithFailures() : RepositoryManager.getEntries();
+        groupTitles.clear();
+        for (MultiSourcedDocument group : MultiSourcedDocumentManager.getEntries()) {
+            groupTitles.putIfAbsent(group.getId(), group.getTitulo());
+        }
+        entitiesById = new HashMap<>();
+        for (Entity entity : entities) {
+            entitiesById.putIfAbsent(entity.getId(), entity);
+        }
+        applyFilters();
+        tabelaPoemas.refresh(); // author names may have changed even if the documents did not
+        entityBrowserController.setData(documentos, entities);
+
         try {
-            new SubClassIndexManager().updateIndex(docs);
-            new DocByEntityIndexManager().updateIndex(docs);
-            new EntityIndexManager().updateIndex(EntityManager.getEntries());
+            new SubClassIndexManager().updateIndex(documentos);
+            new DocByEntityIndexManager().updateIndex(documentos, entities);
+            new EntityIndexManager().updateIndex(entities);
         } catch (RepositoryException e) {
             logger.error("Failed to update indexes", e);
         }
     }
 
-    private List<Documento> getDocumentosFiltrados() {
-        List<Documento> documentos = RepositoryManager.getEntries();
-
-        filterList.clear();
+    private void applyFilters() {
         String codigoTxt = filtroCodigo.getText();
         String codigoTxtLower = codigoTxt.toLowerCase();
-        filterList.add(new Filter("Código/Título", d ->
-                codigoTxt.isEmpty()
-                || d.getCodigo().toLowerCase().contains(codigoTxtLower)
-                || (d.getTitulo() != null && d.getTitulo().toLowerCase().contains(codigoTxtLower))));
-
         int classeIdx = classeFilter.getSelectionModel().getSelectedIndex();
-        filterList.add(new Filter("Série", d -> classeIdx < 1 || d.getClasseProducao().equals(categoryManager.getClasseForIndex(classeIdx - 1))));
-
         int testIdx = testemunhoFilter.getSelectionModel().getSelectedIndex();
-        filterList.add(new Filter("Testemunho", d -> testIdx < 1 || (d.isInedito() == (testIdx == 1))));
-
-        for (Filter filter : filterList) {
-            documentos = filter.filter(documentos);
-        }
-        return documentos;
+        List<Documento> docs = documentos.stream()
+                .filter(d -> codigoTxt.isEmpty()
+                        || d.getCodigo().toLowerCase().contains(codigoTxtLower)
+                        || (d.getTitulo() != null && d.getTitulo().toLowerCase().contains(codigoTxtLower)))
+                .filter(d -> classeIdx < 1 || d.getClasseProducao().equals(categoryManager.getClasseForIndex(classeIdx - 1)))
+                .filter(d -> testIdx < 1 || d.isInedito() == (testIdx == 1))
+                .toList();
+        tabelaPoemas.setItems(FXCollections.observableArrayList(docs));
+        numDocField.setText(String.format("Número de documentos: %d", docs.size()));
     }
 
     private void openDocumentCreator(Documento doc) {
@@ -280,8 +366,6 @@ public class DocumentListController implements Initializable {
             okBtn.addEventFilter(javafx.event.ActionEvent.ACTION, ev -> {
                 try {
                     controller.saveDocument();
-                    // If save succeeded, refresh the table and allow the dialog to close
-                    refreshTable();
                 } catch (ValidationException | RepositoryException e) {
                     logger.error("Error saving doc", e);
                     Alert alert = new Alert(Alert.AlertType.ERROR);
@@ -295,6 +379,7 @@ public class DocumentListController implements Initializable {
 
             // Show dialog (it will only close when OK action is not consumed or Cancel pressed)
             dialog.showAndWait();
+            refreshTable();
 
         } catch (java.io.IOException e) {
             logger.error("Failed to open DocumentCreator dialog", e);
@@ -354,8 +439,8 @@ public class DocumentListController implements Initializable {
             Optional<ButtonType> result = dialog.showAndWait();
             if (result.isPresent() && result.get() == ButtonType.OK) {
                 controller.save();
-                refreshTable();
             }
+            refreshTable();
         } catch (Exception e) {
             logger.error("Failed to open MultiSourceDocumentList", e);
         }
@@ -461,6 +546,7 @@ public class DocumentListController implements Initializable {
             Stage stage = new Stage();
             stage.setTitle("Transcrição — " + doc.getCodigo() + " / " + chosen);
             stage.setScene(new javafx.scene.Scene(root));
+            stage.setOnHidden(e -> refreshTable());
             stage.show();
         } catch (IOException e) {
             logger.error("Failed to open ImageTranscription", e);
@@ -510,7 +596,7 @@ public class DocumentListController implements Initializable {
             stage.setScene(new javafx.scene.Scene(root));
             // Re-scan and update the banner when the repair window is closed
             stage.setOnHidden(e -> {
-                RepositoryManager.scanForFailedDocuments();
+                refreshTable(true);
                 updateFailureBanner();
             });
             stage.show();

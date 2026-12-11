@@ -119,8 +119,7 @@ public class EntityManager {
 
     public static List<Entity> getEntries (){
         List<Entity> entries = new ArrayList<>();
-        try {
-            Stream<Path> paths = getPathStream();
+        try (Stream<Path> paths = getPathStream()) {
             paths.filter(Files::isRegularFile).filter((path) -> path.toString().endsWith("json")).forEach(javaPath -> {
                 try {
                     entries.add(getDoc(javaPath));

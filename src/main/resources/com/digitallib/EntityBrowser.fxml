@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<!--
+  Browse one entity type (Pessoas, Instituições, Locais): a searchable table on the left
+  and, on the right, the selected record with the documents that point to it.
+  Data is pushed in by DocumentListController via setData(); this view does not load on its own.
+-->
+<SplitPane xmlns="http://javafx.com/javafx"
+           xmlns:fx="http://javafx.com/fxml"
+           fx:controller="com.digitallib.EntityBrowserController"
+           dividerPositions="0.5">
+
+    <VBox spacing="8" minWidth="320">
+        <padding><Insets top="10" right="10" bottom="10" left="10"/></padding>
+
+        <HBox spacing="10" alignment="CENTER_LEFT">
+            <Label fx:id="titleLabel" styleClass="view-title"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="newButton" text="Novo" onAction="#handleNew" styleClass="accent"/>
+        </HBox>
+
+        <TextField fx:id="searchField" promptText="Pesquisar por nome, descrição ou local…"/>
+
+        <TableView fx:id="entityTable" VBox.vgrow="ALWAYS">
+            <columns>
+                <TableColumn fx:id="colNome" text="Nome" prefWidth="220"/>
+                <TableColumn fx:id="colNascimento" text="Nascimento" prefWidth="95"/>
+                <TableColumn fx:id="colObito" text="Óbito" prefWidth="95"/>
+                <TableColumn fx:id="colLocal" text="Local de nascimento" prefWidth="140"/>
+                <TableColumn fx:id="colDocumentos" text="Docs." prefWidth="60" styleClass="numeric"/>
+            </columns>
+            <columnResizePolicy>
+                <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
+            </columnResizePolicy>
+            <placeholder>
+                <Label text="Nenhum registro encontrado."/>
+            </placeholder>
+        </TableView>
+
+        <HBox spacing="10" alignment="CENTER_LEFT">
+            <Label fx:id="countLabel"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="removeButton" text="Remover" onAction="#handleRemove"/>
+        </HBox>
+    </VBox>
+
+    <StackPane minWidth="320" styleClass="detail-pane">
+        <Label fx:id="emptyLabel" text="Selecione um registro para ver os detalhes." styleClass="muted"/>
+
+        <!-- Read-only view -->
+        <ScrollPane fx:id="detailScroll" fitToWidth="true" visible="false">
+            <VBox fx:id="detailBox" spacing="10">
+                <padding><Insets top="16" right="16" bottom="16" left="16"/></padding>
+            </VBox>
+        </ScrollPane>
+
+        <!-- Edit / create -->
+        <VBox fx:id="editView" visible="false">
+            <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS">
+                <VBox fx:id="formHolder">
+                    <padding><Insets top="12" right="16" bottom="12" left="16"/></padding>
+                </VBox>
+            </ScrollPane>
+            <HBox spacing="10" alignment="CENTER_RIGHT" styleClass="edit-bar">
+                <padding><Insets top="8" right="16" bottom="8" left="16"/></padding>
+                <Button text="Cancelar" onAction="#handleCancelEdit"/>
+                <Button fx:id="saveButton" text="Salvar" onAction="#handleSave" styleClass="accent"/>
+            </HBox>
+        </VBox>
+    </StackPane>
+</SplitPane>

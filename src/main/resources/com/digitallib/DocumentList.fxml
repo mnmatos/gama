@@ -2,11 +2,13 @@
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
+<?import javafx.scene.input.KeyCodeCombination?>
 <?import javafx.scene.layout.*?>
 
 <BorderPane xmlns="http://javafx.com/javafx"
             xmlns:fx="http://javafx.com/fxml"
             fx:controller="com.digitallib.DocumentListController"
+            stylesheets="@app.css"
             prefHeight="800.0" prefWidth="1200.0">
 
     <top>
@@ -18,7 +20,20 @@
                     <MenuItem text="Adicionar monotestemunhal" onAction="#handleAddMono"/>
                     <MenuItem text="Adicionar politestemunhal" onAction="#handleAddPoli"/>
                     <MenuItem text="Gerenciar tradições" onAction="#handleManageGroups"/>
-                    <MenuItem text="Gerenciar entidades" onAction="#handleManageEntities"/>
+                </Menu>
+                <Menu text="Exibir">
+                    <MenuItem fx:id="menuDocumentos" text="Documentos" onAction="#showDocumentos">
+                        <accelerator><KeyCodeCombination code="DIGIT1" shortcut="DOWN" alt="UP" control="UP" meta="UP" shift="UP"/></accelerator>
+                    </MenuItem>
+                    <MenuItem fx:id="menuPessoas" text="Pessoas" onAction="#showPessoas">
+                        <accelerator><KeyCodeCombination code="DIGIT2" shortcut="DOWN" alt="UP" control="UP" meta="UP" shift="UP"/></accelerator>
+                    </MenuItem>
+                    <MenuItem fx:id="menuInstituicoes" text="Instituições" onAction="#showInstituicoes">
+                        <accelerator><KeyCodeCombination code="DIGIT3" shortcut="DOWN" alt="UP" control="UP" meta="UP" shift="UP"/></accelerator>
+                    </MenuItem>
+                    <MenuItem fx:id="menuLocais" text="Locais" onAction="#showLocais">
+                        <accelerator><KeyCodeCombination code="DIGIT4" shortcut="DOWN" alt="UP" control="UP" meta="UP" shift="UP"/></accelerator>
+                    </MenuItem>
                 </Menu>
                 <Menu text="Exportar">
                     <MenuItem text="Exportar Inventário" onAction="#handleExportInventory"/>
@@ -32,33 +47,6 @@
                     <MenuItem text="Manual do Utilizador" onAction="#handleHelp"/>
                 </Menu>
             </MenuBar>
-
-            <HBox alignment="CENTER_LEFT" spacing="10">
-                <padding>
-                    <Insets top="10" left="20" bottom="5"/>
-                </padding>
-                <Label text="Projeto:" style="-fx-font-size: 18px; -fx-font-weight: bold;"/>
-                <Label fx:id="projectNameLabel" style="-fx-font-size: 18px;"/>
-            </HBox>
-
-            <TitledPane text="Filtros" collapsible="false">
-                <HBox spacing="10" alignment="CENTER_LEFT">
-                    <padding>
-                        <Insets top="10" right="10" bottom="10" left="10"/>
-                    </padding>
-
-                    <Label text="Testemunho"/>
-                    <ComboBox fx:id="testemunhoFilter" prefWidth="150" onAction="#handleRefresh"/>
-
-                    <Label text="Série"/>
-                    <ComboBox fx:id="classeFilter" prefWidth="200" onAction="#handleRefresh"/>
-
-                    <Region HBox.hgrow="ALWAYS"/>
-
-                    <Label text="Pesquisar (código ou título)"/>
-                    <TextField fx:id="filtroCodigo" prefWidth="200" promptText="código ou título…"/>
-                </HBox>
-            </TitledPane>
 
             <!-- Warning banner — hidden until the startup scan finds failures -->
             <HBox fx:id="failureBanner" visible="false" managed="false"
@@ -78,32 +66,84 @@
         </VBox>
     </top>
 
+    <!-- Section navigation -->
+    <left>
+        <VBox styleClass="sidebar" spacing="2" prefWidth="190">
+            <Label text="PROJETO" styleClass="sidebar-caption"/>
+            <Label fx:id="projectNameLabel" styleClass="sidebar-project" wrapText="true"/>
+
+            <Label text="ACERVO" styleClass="sidebar-caption">
+                <VBox.margin><Insets top="18"/></VBox.margin>
+            </Label>
+            <ToggleButton fx:id="navDocumentos" text="Documentos" styleClass="nav-item" maxWidth="Infinity" selected="true"/>
+            <ToggleButton fx:id="navPessoas" text="Pessoas" styleClass="nav-item" maxWidth="Infinity"/>
+            <ToggleButton fx:id="navInstituicoes" text="Instituições" styleClass="nav-item" maxWidth="Infinity"/>
+            <ToggleButton fx:id="navLocais" text="Locais" styleClass="nav-item" maxWidth="Infinity"/>
+        </VBox>
+    </left>
+
     <center>
-        <TableView fx:id="tabelaPoemas" fixedCellSize="65.0">
-            <columns>
-                <TableColumn fx:id="colTradicao" text="Tradição"/>
-                <TableColumn fx:id="colCodigo" text="Código"/>
-                <TableColumn fx:id="colTitulo" text="Título"/>
-                <TableColumn fx:id="colSerie" text="Série"/>
-                <TableColumn fx:id="colEncontradoEm" text="Encontrado em"/>
-                <TableColumn fx:id="colAcoes" text="Ações"/>
-            </columns>
-            <columnResizePolicy>
-                <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
-            </columnResizePolicy>
-        </TableView>
+        <StackPane>
+            <!-- Documents -->
+            <BorderPane fx:id="documentsView">
+                <top>
+                    <VBox>
+                        <HBox spacing="10" alignment="CENTER_LEFT">
+                            <padding><Insets top="10" right="10" bottom="0" left="10"/></padding>
+                            <Label text="Documentos" styleClass="view-title"/>
+                        </HBox>
+                        <HBox spacing="10" alignment="CENTER_LEFT" styleClass="filter-bar">
+                            <padding>
+                                <Insets top="10" right="10" bottom="10" left="10"/>
+                            </padding>
+
+                            <Label text="Testemunho"/>
+                            <ComboBox fx:id="testemunhoFilter" prefWidth="150"/>
+
+                            <Label text="Série"/>
+                            <ComboBox fx:id="classeFilter" prefWidth="200"/>
+
+                            <Region HBox.hgrow="ALWAYS"/>
+
+                            <TextField fx:id="filtroCodigo" prefWidth="260" promptText="Pesquisar código ou título…"/>
+                        </HBox>
+                    </VBox>
+                </top>
+
+                <center>
+                    <TableView fx:id="tabelaPoemas" fixedCellSize="65.0">
+                        <columns>
+                            <TableColumn fx:id="colTradicao" text="Tradição"/>
+                            <TableColumn fx:id="colCodigo" text="Código"/>
+                            <TableColumn fx:id="colTitulo" text="Título"/>
+                            <TableColumn fx:id="colAutores" text="Autor(a)"/>
+                            <TableColumn fx:id="colSerie" text="Série"/>
+                            <TableColumn fx:id="colEncontradoEm" text="Encontrado em"/>
+                            <TableColumn fx:id="colAcoes" text="Ações"/>
+                        </columns>
+                        <columnResizePolicy>
+                            <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
+                        </columnResizePolicy>
+                    </TableView>
+                </center>
+
+                <bottom>
+                    <HBox spacing="10" alignment="CENTER_RIGHT">
+                        <padding>
+                            <Insets top="10" right="20" bottom="10" left="20"/>
+                        </padding>
+
+                        <Label fx:id="numDocField" text="Número de documentos: 0"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Button text="Atualizar" onAction="#handleRefresh"/>
+                        <Button fx:id="addButton" text="Adicionar" onAction="#handleAddMono" styleClass="accent"/>
+                    </HBox>
+                </bottom>
+            </BorderPane>
+
+            <!-- People, institutions and places -->
+            <fx:include fx:id="entityBrowser" source="EntityBrowser.fxml"/>
+        </StackPane>
     </center>
-
-    <bottom>
-        <HBox spacing="10" alignment="CENTER_RIGHT">
-            <padding>
-                <Insets top="10" right="20" bottom="10" left="20"/>
-            </padding>
-
-            <Label fx:id="numDocField" text="Número de documentos: 0"/>
-            <Region HBox.hgrow="ALWAYS"/>
-            <Button fx:id="addButton" text="Adicionar" onAction="#handleAddMono"/>
-        </HBox>
-    </bottom>
 
 </BorderPane>
