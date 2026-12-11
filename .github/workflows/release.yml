@@ -22,10 +22,10 @@ jobs:
       - name: Check tag matches pom version
         shell: pwsh
         run: |
-          $tagVersion = "${{ github.ref_name }}" -replace '^v', ''
+          $tagVersion = $env:GITHUB_REF_NAME -replace '^v', ''
           $pomVersion = ([xml](Get-Content .\pom.xml)).project.version
           if ($tagVersion -ne $pomVersion) {
-            throw "Tag ${{ github.ref_name }} does not match pom.xml version $pomVersion. Bump pom.xml or fix the tag."
+            throw "Tag $env:GITHUB_REF_NAME does not match pom.xml version $pomVersion. Bump pom.xml or fix the tag."
           }
           Write-Host "Version $pomVersion matches tag."
 
@@ -45,7 +45,7 @@ jobs:
       - name: Zip standalone package
         shell: pwsh
         run: |
-          $tag = "${{ github.ref_name }}"
+          $tag = $env:GITHUB_REF_NAME
           Compress-Archive -Path .\dist\GAMA -DestinationPath "GAMA-$tag-windows.zip"
           echo "ZIP_NAME=GAMA-$tag-windows.zip" >> $env:GITHUB_ENV
 
