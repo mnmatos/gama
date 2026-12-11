@@ -17,6 +17,18 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
+      # The MSI is named after the pom version and the landing page after the tag:
+      # if they differ, the site would link to a file that doesn't exist.
+      - name: Check tag matches pom version
+        shell: pwsh
+        run: |
+          $tagVersion = $env:GITHUB_REF_NAME -replace '^v', ''
+          $pomVersion = ([xml](Get-Content .\pom.xml)).project.version
+          if ($tagVersion -ne $pomVersion) {
+            throw "Tag $env:GITHUB_REF_NAME does not match pom.xml version $pomVersion. Bump pom.xml or fix the tag."
+          }
+          Write-Host "Version $pomVersion matches tag."
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -33,7 +45,7 @@ jobs:
       - name: Zip standalone package
         shell: pwsh
         run: |
-          $tag = "${{ github.ref_name }}"
+          $tag = $env:GITHUB_REF_NAME
           Compress-Archive -Path .\dist\GAMA -DestinationPath "GAMA-$tag-windows.zip"
           echo "ZIP_NAME=GAMA-$tag-windows.zip" >> $env:GITHUB_ENV
 
@@ -61,3 +73,14 @@ jobs:
           files: |
             ${{ env.ZIP_NAME }}
             ${{ env.MSI_PATH }}
+
+  # ── Point the landing page (docs/index.html) at the new version ────────────
+  # Called directly because releases created with GITHUB_TOKEN don't trigger
+  # other workflows' `on: release` events.
+  update-landing-page:
+    needs: build-and-release
+    uses: ./.github/workflows/update-landing-version.yml
+    with:
+      version: ${{ github.ref_name }}
+    permissions:
+      contents: write
