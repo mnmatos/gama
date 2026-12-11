@@ -65,7 +65,11 @@ public class RepositoryManager {
                 }
             });
         } catch (IOException | UncheckedIOException e) {
-            throw new IllegalStateException("Erro ao escanear documentos no repositório", e);
+            // Keep what was read so far: an unreadable folder must not stop the main window from opening.
+            // The error is reported as a failure so the warning banner tells the user.
+            logger.error("Erro ao escanear documentos no repositório", e);
+            failures.add(new FailedDocument(getRepoPath().toString(), "",
+                    "Erro ao percorrer o repositório: " + e.getMessage()));
         }
         failedDocuments = List.copyOf(failures);
         return documentos;

@@ -32,6 +32,7 @@ import java.io.IOException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.Optional;
 
 /**
@@ -40,7 +41,9 @@ import java.util.Optional;
  */
 public class EntityFormController {
     private static final Logger logger = LogManager.getLogger(EntityFormController.class);
-    static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    // STRICT rejects impossible dates such as 31/02 instead of adjusting them; it needs "uuuu", not "yyyy"
+    static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/uuuu")
+            .withResolverStyle(ResolverStyle.STRICT);
 
     @FXML private TextField nameField;
     @FXML private TextArea descField;
