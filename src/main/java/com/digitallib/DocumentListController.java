@@ -140,6 +140,25 @@ public class DocumentListController implements Initializable {
     }
 
     @FXML
+    public void handleManageEntities() {
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/com/digitallib/EntityManager.fxml"));
+            Stage stage = new Stage();
+            stage.setTitle("Gerenciar Entidades");
+            stage.setScene(new Scene(loader.load()));
+            stage.show();
+            // Entities may have been renamed or removed
+            stage.setOnHidden(e -> refreshTable());
+        } catch (IOException e) {
+            logger.error("Failed to load Entity Manager", e);
+            Alert alert = new Alert(Alert.AlertType.ERROR);
+            alert.setTitle("Error");
+            alert.setContentText("Could not load the entity management window.");
+            alert.showAndWait();
+        }
+    }
+
+    @FXML
     private void handleRefresh() {
         updateTestemunhoVisibility(classeFilter.getSelectionModel().getSelectedIndex());
         refreshTable();

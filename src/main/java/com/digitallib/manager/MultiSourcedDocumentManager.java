@@ -104,7 +104,7 @@ public class MultiSourcedDocumentManager {
     public static MultiSourcedDocument getEntryById(String codigo) throws RepositoryException {
         if (codigo == null) return null;
         List<MultiSourcedDocument> docList = getEntries().stream()
-                .filter(d -> d.getId().startsWith(codigo))
+                .filter(d -> codigo.equals(d.getId()))
                 .collect(Collectors.toList());
         if (docList.isEmpty()) throw new RepositoryException("MultiSourcedDocument not found for code " + codigo);
         return docList.get(0);

@@ -108,7 +108,7 @@ public class EntityManager {
 
     public static Entity getEntryById (String codigo) throws EntityNotFoundException {
         if (codigo == null) return null;
-        List<Entity> entitiesList = getEntries().stream().filter(d -> d.getId().startsWith(codigo)).collect(Collectors.toList());
+        List<Entity> entitiesList = getEntries().stream().filter(d -> codigo.equals(d.getId())).collect(Collectors.toList());
         if(entitiesList.size()==0) throw new EntityNotFoundException("Entity not found for code " + codigo);
         return entitiesList.get(0);
     }

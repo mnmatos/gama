@@ -18,6 +18,7 @@
                     <MenuItem text="Adicionar monotestemunhal" onAction="#handleAddMono"/>
                     <MenuItem text="Adicionar politestemunhal" onAction="#handleAddPoli"/>
                     <MenuItem text="Gerenciar tradições" onAction="#handleManageGroups"/>
+                    <MenuItem text="Gerenciar entidades" onAction="#handleManageEntities"/>
                 </Menu>
                 <Menu text="Exportar">
                     <MenuItem text="Exportar Inventário" onAction="#handleExportInventory"/>

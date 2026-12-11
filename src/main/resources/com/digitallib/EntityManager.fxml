@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox xmlns="http://javafx.com/javafx"
+      xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.digitallib.EntityManagerController"
+      spacing="10" prefHeight="450.0" prefWidth="600.0">
+    <padding><Insets top="10" right="10" bottom="10" left="10"/></padding>
+
+    <HBox spacing="10" alignment="CENTER_LEFT">
+        <Label text="Tipo:"/>
+        <ComboBox fx:id="typeCombo"/>
+        <TextField fx:id="searchField" promptText="Buscar por nome" HBox.hgrow="ALWAYS"/>
+    </HBox>
+
+    <ListView fx:id="entityListView" VBox.vgrow="ALWAYS"/>
+
+    <HBox spacing="10" alignment="CENTER">
+        <Button text="Criar Novo" onAction="#handleCreate"/>
+        <Button fx:id="editButton" text="Editar" onAction="#handleEdit"/>
+        <Button fx:id="removeButton" text="Remover" onAction="#handleRemove"/>
+        <Button text="Fechar" onAction="#handleClose"/>
+    </HBox>
+</VBox>
+
