@@ -5,6 +5,10 @@ import com.digitallib.model.Classe;
 import com.digitallib.model.DataDocumento;
 import com.digitallib.model.Documento;
 import com.digitallib.model.SubClasse;
+import com.digitallib.manager.ProjectManager;
+import com.digitallib.model.Project;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -13,6 +17,20 @@ import java.util.Collections;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ConfigurableCodeGeneratorTest {
+
+    // The prefix comes from the ProjectManager singleton; set it here instead of relying on
+    // another test having run first (the test order differs between machines).
+    @BeforeEach
+    void selectProject() {
+        ProjectManager.getInstance().setCurrentProject(new Project("Test Project", "/tmp/test", "AAD"));
+    }
+
+    @AfterEach
+    void clearProject() {
+        ProjectManager.getInstance().setCurrentProject(null);
+        System.clearProperty("selected.project.path");
+        System.clearProperty("acervo");
+    }
 
     private static Documento getBasicDocumento() {
         Documento documento = new Documento();

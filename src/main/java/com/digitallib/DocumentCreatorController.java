@@ -1,6 +1,5 @@
 package com.digitallib;
 
-import com.digitallib.exception.EntityNotFoundException;
 import com.digitallib.exception.RepositoryException;
 import com.digitallib.exception.ValidationException;
 import com.digitallib.manager.CategoryManager;
@@ -67,14 +66,14 @@ public class DocumentCreatorController implements Initializable {
     @FXML private Spinner<Integer> edicaoSpinner;
     @FXML private Spinner<Integer> numPubliSpinner;
     @FXML private TextField volumeField;
-    @FXML private TextField lugarPublicacaoText;
+    @FXML private EntityPicker lugarPublicacaoPicker;
     @FXML private TextField disponivelField;
     @FXML private TextField acessoField;
     @FXML private TextField doiField;
 
-    @FXML private ListView<String> authorList;
-    @FXML private ListView<String> authorPubliList;
-    @FXML private ListView<String> listaCitacao;
+    @FXML private EntityPicker authorPicker;
+    @FXML private EntityPicker authorPubliPicker;
+    @FXML private EntityPicker citacaoPicker;
 
     @FXML private TextArea descriptionText;
     @FXML private javafx.scene.layout.VBox transcriptionPanel;
@@ -107,11 +106,9 @@ public class DocumentCreatorController implements Initializable {
     private Documento documento;
     private final CategoryManager categoryManager = new CategoryManager();
     private final DocumentService documentService = new DocumentService();
-    private final Map<String, String> authorMap = new HashMap<>(); // Name -> ID
-    private final Map<String, String> authorPubliMap = new HashMap<>();
-    private final Map<String, String> citacoesMap = new HashMap<>();
+    // Entities are loaded once per editor, on first use, and shared by all pickers
+    private final EntityPicker.Catalog entityCatalog = new EntityPicker.Catalog(EntityManager::getEntries);
 
-    private Entity lugarPublicacao;
     private List<File> files = new ArrayList<>();
     private String editedDocCode;
 
@@ -120,6 +117,7 @@ public class DocumentCreatorController implements Initializable {
         initializeSpinners();
         initializeDropdowns();
         initializeLinks();
+        initializeEntityPickers();
 
          // Make codigoField editable only when manualCodeCheckBox is selected
         if (manualCodeCheckBox != null && codigoField != null) {
@@ -263,14 +261,11 @@ public class DocumentCreatorController implements Initializable {
     public void setDocumento(Documento doc) {
         // Reset transient state so a reused controller doesn't carry data from a previous invocation
         files.clear();
-        authorMap.clear();
-        authorPubliMap.clear();
-        citacoesMap.clear();
-        authorList.getItems().clear();
-        authorPubliList.getItems().clear();
-        listaCitacao.getItems().clear();
+        authorPicker.setSelectedIds(List.of());
+        authorPubliPicker.setSelectedIds(List.of());
+        citacaoPicker.setSelectedIds(List.of());
+        lugarPublicacaoPicker.setSelectedIds(List.of());
         linkList.getItems().clear();
-        lugarPublicacao = null;
         editedDocCode = null;
 
         this.documento = doc;
@@ -312,51 +307,12 @@ public class DocumentCreatorController implements Initializable {
             descriptionText.setText(doc.getDescricao());
 
 
-            // Authors
-            if (doc.getAutores() != null) {
-                for (String authorId : doc.getAutores()) {
-                     try {
-                         Entity e = EntityManager.getEntryById(authorId);
-                         authorMap.put(e.getName(), e.getId());
-                         authorList.getItems().add(e.getName());
-                     } catch (EntityNotFoundException e) {
-                         logger.error("Failed to load author for id: " + authorId, e);
-                     }
-                }
-            }
-
-            if (doc.getAutoresPubli() != null) {
-                 for (String authorId : doc.getAutoresPubli()) {
-                     try {
-                         Entity e = EntityManager.getEntryById(authorId);
-                         authorPubliMap.put(e.getName(), e.getId());
-                         authorPubliList.getItems().add(e.getName());
-                     } catch (EntityNotFoundException e) {
-                         logger.error("Failed to load publi author for id: " + authorId, e);
-                     }
-                 }
-            }
-
-             if (doc.getCitacoes() != null) {
-                 for (String citacaoId : doc.getCitacoes()) {
-                     try {
-                         Entity e = EntityManager.getEntryById(citacaoId);
-                         citacoesMap.put(e.getName(), e.getId());
-                         listaCitacao.getItems().add(e.getName());
-                     } catch (EntityNotFoundException e) {
-                         logger.error("Failed to load citation for id: " + citacaoId, e);
-                     }
-                 }
-             }
-
-            if (doc.getLugarPublicacao() != null) {
-                try {
-                    lugarPublicacao = EntityManager.getEntryById(doc.getLugarPublicacao());
-                    lugarPublicacaoText.setText(lugarPublicacao.getName());
-                } catch (EntityNotFoundException e) {
-                    logger.error("Failed to load publication place", e);
-                }
-            }
+            // Entity links (ids are kept in order; unknown ids are shown as warnings, not dropped)
+            authorPicker.setSelectedIds(doc.getAutores());
+            authorPubliPicker.setSelectedIds(doc.getAutoresPubli());
+            citacaoPicker.setSelectedIds(doc.getCitacoes());
+            lugarPublicacaoPicker.setSelectedIds(
+                    doc.getLugarPublicacao() == null ? List.of() : List.of(doc.getLugarPublicacao()));
 
             if (doc.getTipoNbr() != null) {
                 tipoNbrDrop.getSelectionModel().select(doc.getTipoNbr().print());
@@ -457,18 +413,17 @@ public class DocumentCreatorController implements Initializable {
 
         documento.setDescricao(descriptionText.getText());
 
-        documento.setAutores(new ArrayList<>(authorMap.values()));
-        documento.setCitacoes(new ArrayList<>(citacoesMap.values()));
+        documento.setAutores(new ArrayList<>(authorPicker.getSelectedIds()));
+        documento.setCitacoes(new ArrayList<>(citacaoPicker.getSelectedIds()));
         documento.setTrabalhosRelacionados(new ArrayList<>(linkList.getItems()));
 
-        if (lugarPublicacao != null) {
-             documento.setLugarPublicacao(lugarPublicacao.getId());
-        }
+        // null when cleared (before, a place could not be removed once set)
+        documento.setLugarPublicacao(lugarPublicacaoPicker.getSelectedId());
 
         if(tipoNbrDrop.getSelectionModel().getSelectedIndex() >= 0) documento.setTipoNbr(TipoNBR.fromPosition(tipoNbrDrop.getSelectionModel().getSelectedIndex()));
         documento.setTituloPublicacao(tituloPublicacaoField.getText());
         documento.setSubtituloPublicacao(subTituloPublicacaoField.getText());
-        documento.setAutoresPubli(new ArrayList<>(authorPubliMap.values()));
+        documento.setAutoresPubli(new ArrayList<>(authorPubliPicker.getSelectedIds()));
         documento.setEdicao(edicaoCheckBox.isSelected() ? edicaoSpinner.getValue() : null);
         documento.setEditora(editoraField.getText());
         documento.setAnoRevista(anoRevistaField.getText());
@@ -564,107 +519,11 @@ public class DocumentCreatorController implements Initializable {
         }
     }
 
-    @FXML private void handleSelectLugarPublicacao() {
-         List<String> ids = openEntitySelector(EntityType.LOCAL);
-         if (!ids.isEmpty()) {
-             try {
-                lugarPublicacao = EntityManager.getEntryById(ids.get(0));
-                lugarPublicacaoText.setText(lugarPublicacao.getName());
-             } catch (EntityNotFoundException e) { logger.error("Failed to select place of publication", e); }
-         }
-    }
-
-    @FXML private void handleAddAuthor() {
-         List<String> ids = openEntitySelector(EntityType.PESSOA);
-         for (String id : ids) {
-             try {
-                 Entity e = EntityManager.getEntryById(id);
-                 if (!authorMap.containsKey(e.getName())) {
-                     authorMap.put(e.getName(), e.getId());
-                     authorList.getItems().add(e.getName());
-                 }
-             } catch (EntityNotFoundException e) {
-                 logger.error("Failed to load author entity id: " + id, e);
-             }
-         }
-    }
-
-    @FXML private void handleRemoveAuthor() {
-         String selected = authorList.getSelectionModel().getSelectedItem();
-         if (selected != null) {
-             authorList.getItems().remove(selected);
-             authorMap.remove(selected);
-         }
-    }
-
-    @FXML private void handleAddAuthorPubli() {
-        List<String> ids = openEntitySelector(EntityType.PESSOA);
-         for (String id : ids) {
-             try {
-                 Entity e = EntityManager.getEntryById(id);
-                 if (!authorPubliMap.containsKey(e.getName())) {
-                     authorPubliMap.put(e.getName(), e.getId());
-                     authorPubliList.getItems().add(e.getName());
-                 }
-             } catch (EntityNotFoundException e) {
-                 logger.error("Failed to load publi author entity id: " + id, e);
-             }
-         }
-    }
-
-    @FXML private void handleRemoveAuthorPubli() {
-        String selected = authorPubliList.getSelectionModel().getSelectedItem();
-         if (selected != null) {
-             authorPubliList.getItems().remove(selected);
-             authorPubliMap.remove(selected);
-         }
-    }
-
-    @FXML private void handleAddRefPessoa() {
-        addCitations(EntityType.PESSOA);
-    }
-    @FXML private void handleAddRefInst() {
-        addCitations(EntityType.INSTITUICAO);
-    }
-    @FXML private void handleAddRefLocal() {
-        addCitations(EntityType.LOCAL);
-    }
-
-    private void addCitations(EntityType type) {
-        List<String> ids = openEntitySelector(type);
-        for (String id : ids) {
-             try {
-                 Entity e = EntityManager.getEntryById(id);
-                 if (!citacoesMap.containsKey(e.getName())) {
-                     citacoesMap.put(e.getName(), e.getId());
-                     listaCitacao.getItems().add(e.getName());
-                 }
-             } catch (EntityNotFoundException e) {
-                 logger.error("Failed to load citation entity id: " + id, e);
-             }
-        }
-    }
-
-    private List<String> openEntitySelector(EntityType type) {
-        try {
-            FXMLLoader loader = new FXMLLoader(getClass().getResource("/com/digitallib/EntitySelector.fxml"));
-            DialogPane pane = loader.load();
-            EntitySelectorController controller = loader.getController();
-            controller.setEntityType(type);
-
-            Dialog<ButtonType> dialog = new Dialog<>();
-            dialog.setDialogPane(pane);
-            dialog.setTitle("Selecionar " + type.name());
-            dialog.setResizable(true);
-
-            Optional<ButtonType> result = dialog.showAndWait();
-            if (result.isPresent() && result.get() == ButtonType.OK) {
-                return controller.getSelectedIds();
-            }
-        } catch (Exception e) {
-            logger.error("Failed to open EntitySelector for type: " + type, e);
-        }
-        return Collections.emptyList();
+    private void initializeEntityPickers() {
+        authorPicker.configure(EnumSet.of(EntityType.PESSOA), false, entityCatalog);
+        authorPubliPicker.configure(EnumSet.of(EntityType.PESSOA), false, entityCatalog);
+        citacaoPicker.configure(EnumSet.allOf(EntityType.class), false, entityCatalog);
+        lugarPublicacaoPicker.configure(EnumSet.of(EntityType.LOCAL), true, entityCatalog);
     }
 
     @FXML private void handleAttachFiles() {

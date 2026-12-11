@@ -147,7 +147,9 @@ public class DocumentCreatorUITest {
 
     @AfterEach
     void tearDown() throws IOException {
-        // Clear project-related system properties so they don't bleed into other tests
+        // Clear the project and its system properties so they don't bleed into other tests
+        // (ProjectManager is a singleton: its project would otherwise stay "NC" for later tests)
+        com.digitallib.manager.ProjectManager.getInstance().setCurrentProject(null);
         System.clearProperty("selected.project.path");
         System.clearProperty("acervo");
         System.clearProperty("code_type");
@@ -329,7 +331,6 @@ public class DocumentCreatorUITest {
         log("Filling Publisher info...");
         fillField(robot, "#editoraField", "Agir");
         fillField(robot, "#anoPubliField", "1990");
-        fillField(robot, "#lugarPublicacaoText", "Rio de Janeiro");
         sleep(delay);
 
         log("Enabling edicaoCheckBox to allow setting edition...");
