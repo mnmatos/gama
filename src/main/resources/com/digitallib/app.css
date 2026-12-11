@@ -68,8 +68,9 @@
     -fx-background-color: white;
 }
 
-.detail-pane .scroll-pane,
-.detail-pane .scroll-pane > .viewport {
+/* Only the detail pane's own scroll areas: a TextArea has a scroll-pane inside, which must keep its look */
+.detail-scroll,
+.detail-scroll > .viewport {
     -fx-background-color: white;
 }
 
@@ -114,4 +115,61 @@
 
 .table-view .numeric {
     -fx-alignment: center-right;
+}
+
+/* ── Entity picker (document editor) ─────────────────────────────────────── */
+.chip {
+    -fx-background-color: #eef2ff;
+    -fx-background-radius: 12;
+    -fx-border-color: #c7d2fe;
+    -fx-border-radius: 12;
+    -fx-padding: 1 2 1 8;
+}
+
+.chip.missing {
+    -fx-background-color: #fff3cd;
+    -fx-border-color: #ffc107;
+}
+
+.chip .chip-name {
+    -fx-padding: 0;
+    -fx-text-fill: #1e3a8a;
+    -fx-border-width: 0;
+}
+
+.chip-missing {
+    -fx-text-fill: #856404;
+}
+
+.chip-remove {
+    -fx-background-color: transparent;
+    -fx-padding: 0 6 0 4;
+    -fx-text-fill: #6b7280;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+}
+
+.chip-remove:hover {
+    -fx-text-fill: #b91c1c;
+}
+
+.create-suggestion {
+    -fx-text-fill: #1d4ed8;
+    -fx-font-weight: bold;
+}
+
+/* Read-only card shown when clicking a chip */
+.entity-card {
+    -fx-background-color: white;
+    -fx-background-radius: 8;
+    -fx-border-color: #d1d5db;
+    -fx-border-radius: 8;
+    -fx-padding: 12 14 12 14;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.18), 12, 0, 0, 3);
+}
+
+.card-title {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #111827;
 }

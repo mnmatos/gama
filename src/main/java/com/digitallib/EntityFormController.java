@@ -72,9 +72,17 @@ public class EntityFormController {
      * The dialog stays open when validation or saving fails.
      */
     public static Optional<Entity> showDialog(Entity entity, EntityType type, Window owner) throws IOException {
+        return showDialog(entity, type, owner, null);
+    }
+
+    /** Same as {@link #showDialog(Entity, EntityType, Window)}, with the name pre-filled for a new record. */
+    public static Optional<Entity> showDialog(Entity entity, EntityType type, Window owner, String initialName) throws IOException {
         Loaded form = load();
         if (entity != null) form.controller().setEntity(entity);
-        else form.controller().setType(type);
+        else {
+            form.controller().setType(type);
+            if (initialName != null) form.controller().nameField.setText(initialName.trim());
+        }
 
         DialogPane pane = new DialogPane();
         pane.setContent(form.node());

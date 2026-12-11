@@ -3,11 +3,13 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
+<?import com.digitallib.EntityPicker?>
 
 <DialogPane xmlns="http://javafx.com/javafx"
             xmlns:fx="http://javafx.com/fxml"
             fx:id="rootPane"
             fx:controller="com.digitallib.DocumentCreatorController"
+            stylesheets="@app.css"
             prefHeight="800.0" prefWidth="1000.0">
 
     <content>
@@ -49,12 +51,7 @@
                                 <TextField fx:id="subtituloField" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
 
                                 <Label text="Autor(a)" GridPane.rowIndex="6" GridPane.columnIndex="0"/>
-                                <HBox spacing="10" GridPane.rowIndex="6" GridPane.columnIndex="1">
-                                    <Button text="Adicionar Autor(a)" onAction="#handleAddAuthor" prefWidth="140"/>
-                                    <!-- make the list a bit narrower so buttons have visual space -->
-                                    <ListView fx:id="authorList" prefHeight="60" prefWidth="160" HBox.hgrow="NEVER"/>
-                                    <Button text="Remover" onAction="#handleRemoveAuthor" prefWidth="80"/>
-                                </HBox>
+                                <EntityPicker fx:id="authorPicker" GridPane.rowIndex="6" GridPane.columnIndex="1"/>
 
                                 <Label text="Instituição de custódia" GridPane.rowIndex="7" GridPane.columnIndex="0"/>
                                 <TextField fx:id="instituicaoCustodiaField" GridPane.rowIndex="7" GridPane.columnIndex="1"/>
@@ -112,17 +109,10 @@
                                         <TextField fx:id="subTituloPublicacaoField" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
 
                                         <Label text="Contribuição a" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
-                                        <HBox spacing="10" GridPane.rowIndex="3" GridPane.columnIndex="1">
-                                            <Button text="Adicionar Autor(a)" onAction="#handleAddAuthorPubli"/>
-                                            <ListView fx:id="authorPubliList" prefHeight="60" HBox.hgrow="ALWAYS"/>
-                                            <Button text="Remover" onAction="#handleRemoveAuthorPubli"/>
-                                        </HBox>
+                                        <EntityPicker fx:id="authorPubliPicker" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
 
                                         <Label text="Lugar" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
-                                        <HBox spacing="10" GridPane.rowIndex="4" GridPane.columnIndex="1">
-                                            <Button text="Selecionar lugar" onAction="#handleSelectLugarPublicacao"/>
-                                            <TextField fx:id="lugarPublicacaoText" editable="false" HBox.hgrow="ALWAYS"/>
-                                        </HBox>
+                                        <EntityPicker fx:id="lugarPublicacaoPicker" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
 
                                         <Label text="Edição" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
                                         <HBox spacing="10" alignment="CENTER_LEFT" GridPane.rowIndex="5" GridPane.columnIndex="1">
@@ -248,14 +238,7 @@
                             <padding><Insets top="10" right="10" bottom="10" left="10"/></padding>
 
                             <Label text="Citações" style="-fx-font-weight: bold"/>
-                            <HBox spacing="10">
-                                <VBox spacing="5">
-                                    <Button text="Adicionar Pessoa" onAction="#handleAddRefPessoa" maxWidth="Infinity"/>
-                                    <Button text="Adicionar Instituição" onAction="#handleAddRefInst" maxWidth="Infinity"/>
-                                    <Button text="Adicionar Local" onAction="#handleAddRefLocal" maxWidth="Infinity"/>
-                                </VBox>
-                                <ListView fx:id="listaCitacao" VBox.vgrow="ALWAYS"/>
-                            </HBox>
+                            <EntityPicker fx:id="citacaoPicker"/>
 
                             <Separator/>
 

@@ -3,6 +3,7 @@ package com.digitallib;
 import com.digitallib.exception.RepositoryException;
 import com.digitallib.exception.ValidationException;
 import com.digitallib.manager.EntityManager;
+import com.digitallib.manager.EntityMerge;
 import com.digitallib.manager.index.EntityReferences;
 import com.digitallib.manager.index.EntityReferences.Reference;
 import com.digitallib.manager.index.EntityReferences.Role;
@@ -53,7 +54,7 @@ import java.util.function.Function;
 public class EntityBrowserController {
 
     private static final Logger logger = LogManager.getLogger(EntityBrowserController.class);
-    private static final Collator COLLATOR = Collator.getInstance(new Locale("pt", "BR"));
+    static final Collator COLLATOR = Collator.getInstance(new Locale("pt", "BR"));
 
     static {
         COLLATOR.setStrength(Collator.SECONDARY);
@@ -61,7 +62,6 @@ public class EntityBrowserController {
 
     @FXML private Label titleLabel;
     @FXML private Button newButton;
-    @FXML private Button removeButton;
     @FXML private TextField searchField;
     @FXML private TableView<Entity> entityTable;
     @FXML private TableColumn<Entity, String> colNome;
@@ -138,8 +138,11 @@ public class EntityBrowserController {
         entityTable.disableProperty().bind(editing);
         searchField.disableProperty().bind(editing);
         newButton.disableProperty().bind(editing);
-        removeButton.disableProperty().bind(editing.or(
-                entityTable.getSelectionModel().selectedItemProperty().isNull()));
+        entityTable.setOnKeyPressed(ev -> {
+            if (ev.getCode() == javafx.scene.input.KeyCode.DELETE) {
+                handleRemove(entityTable.getSelectionModel().getSelectedItem());
+            }
+        });
 
         applyType();
         showDetail(null);
@@ -273,9 +276,15 @@ public class EntityBrowserController {
 
         Button edit = new Button("Editar");
         edit.setOnAction(e -> startEdit(entity));
+        Button merge = new Button("Mesclar em…");
+        merge.setTooltip(new Tooltip("Juntar este registro a outro (ex.: duplicados)"));
+        merge.setOnAction(e -> startMerge(entity));
+        Button remove = new Button("Remover");
+        remove.setTooltip(new Tooltip("Excluir este registro (tecla Delete na lista)"));
+        remove.setOnAction(e -> handleRemove(entity));
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        HBox header = new HBox(10, title, spacer, edit);
+        HBox header = new HBox(8, title, spacer, remove, merge, edit);
         nodes.add(header);
 
         Label subtitle = new Label(singularLabel(entity.getType()) + lifespan(entity));
@@ -415,22 +424,30 @@ public class EntityBrowserController {
 
     // ── Remove ──────────────────────────────────────────────────────────────
 
-    @FXML
-    private void handleRemove() {
-        Entity selected = entityTable.getSelectionModel().getSelectedItem();
+    private void handleRemove(Entity selected) {
         if (selected == null) return;
 
-        int docs = references.documentCount(selected.getId());
-        Alert confirm = new Alert(docs > 0 ? Alert.AlertType.WARNING : Alert.AlertType.CONFIRMATION,
-                null, ButtonType.OK, ButtonType.CANCEL);
+        // A record that documents use can't be deleted outright: it has to be merged into another
+        // one, so no document is left pointing to a missing record.
+        List<Documento> usedBy = documentsReferencing(selected.getId());
+        if (!usedBy.isEmpty()) {
+            ButtonType mergeButton = new ButtonType("Mesclar em…", ButtonBar.ButtonData.OK_DONE);
+            Alert blocked = new Alert(Alert.AlertType.WARNING, null, mergeButton, ButtonType.CANCEL);
+            blocked.initOwner(entityTable.getScene().getWindow());
+            blocked.setTitle("Registro em uso");
+            blocked.setHeaderText("\"" + nullToEmpty(selected.getName()) + "\" é usado em " + usedBy.size()
+                    + (usedBy.size() == 1 ? " documento" : " documentos") + " e não pode ser excluído.");
+            blocked.setContentText(documentList(usedBy)
+                    + "\n\nPara removê-lo, mescle-o em outro registro: os documentos passarão a apontar para ele.");
+            if (blocked.showAndWait().filter(mergeButton::equals).isPresent()) startMerge(selected);
+            return;
+        }
+
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION, null, ButtonType.OK, ButtonType.CANCEL);
         confirm.initOwner(entityTable.getScene().getWindow());
         confirm.setTitle("Remover registro");
         confirm.setHeaderText("Remover \"" + nullToEmpty(selected.getName()) + "\" permanentemente?");
-        if (docs > 0) {
-            confirm.setContentText("Este registro é usado em " + docs
-                    + (docs == 1 ? " documento" : " documentos")
-                    + ". Esses documentos ficarão com uma referência a um registro inexistente.");
-        }
+        confirm.setContentText("Nenhum documento usa este registro.");
         Optional<ButtonType> result = confirm.showAndWait();
         if (result.isEmpty() || result.get() != ButtonType.OK) return;
 
@@ -441,6 +458,102 @@ public class EntityBrowserController {
             showError("Não foi possível remover: " + selected.getName());
         }
         onDataChanged.run();
+    }
+
+    // ── Merge ───────────────────────────────────────────────────────────────
+
+    private List<Documento> documentsReferencing(String entityId) {
+        return references.referencesTo(entityId).stream().map(Reference::documento).distinct().toList();
+    }
+
+    private static String documentList(List<Documento> docs) {
+        int max = 8;
+        StringBuilder sb = new StringBuilder();
+        docs.stream().limit(max).forEach(d -> sb.append("• ").append(nullToEmpty(d.getCodigo()))
+                .append(d.getTitulo() == null || d.getTitulo().isBlank() ? "" : " — " + d.getTitulo())
+                .append('\n'));
+        if (docs.size() > max) sb.append("… e mais ").append(docs.size() - max).append('\n');
+        return sb.toString().stripTrailing();
+    }
+
+    /** Picks a target, confirms, re-points every document from source to target and deletes source. */
+    private void startMerge(Entity source) {
+        Optional<Entity> target = chooseMergeTarget(source);
+        if (target.isEmpty()) return;
+
+        List<Documento> usedBy = documentsReferencing(source.getId());
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION, null, ButtonType.OK, ButtonType.CANCEL);
+        confirm.initOwner(entityTable.getScene().getWindow());
+        confirm.setTitle("Mesclar registros");
+        confirm.setHeaderText("Mesclar \"" + nullToEmpty(source.getName()) + "\" em \""
+                + nullToEmpty(target.get().getName()) + "\"?");
+        confirm.setContentText((usedBy.isEmpty()
+                ? "Nenhum documento usa \"" + nullToEmpty(source.getName()) + "\"."
+                : usedBy.size() + (usedBy.size() == 1 ? " documento passará" : " documentos passarão")
+                        + " a apontar para \"" + nullToEmpty(target.get().getName()) + "\".")
+                + "\n\"" + nullToEmpty(source.getName()) + "\" será excluído; seus dados (datas, descrição) "
+                + "não são copiados. Copie antes o que quiser manter.");
+        if (confirm.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;
+
+        try {
+            EntityMerge.merge(source.getId(), target.get().getId(), usedBy);
+        } catch (RepositoryException e) {
+            logger.error("Failed to merge entity " + source.getId() + " into " + target.get().getId(), e);
+            showError("A mesclagem não foi concluída: " + e.getMessage()
+                    + "\n\"" + source.getName() + "\" não foi excluído.");
+        }
+        onDataChanged.run();
+        select(target.get().getId());
+    }
+
+    private Optional<Entity> chooseMergeTarget(Entity source) {
+        List<Entity> candidates = allEntities.stream()
+                .filter(e -> e.getType() == source.getType() && !e.getId().equals(source.getId()))
+                .sorted(Comparator.comparing(e -> nullToEmpty(e.getName()), COLLATOR::compare))
+                .toList();
+        if (candidates.isEmpty()) {
+            showError("Não há outro registro do mesmo tipo para mesclar.");
+            return Optional.empty();
+        }
+
+        FilteredList<Entity> shown = new FilteredList<>(FXCollections.observableArrayList(candidates));
+        ListView<Entity> list = new ListView<>(shown);
+        list.setPrefHeight(300);
+        list.setCellFactory(lv -> new ListCell<>() {
+            @Override
+            protected void updateItem(Entity item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null : nullToEmpty(item.getName()) + lifespan(item));
+            }
+        });
+        TextField search = new TextField();
+        search.setPromptText("Pesquisar…");
+        search.textProperty().addListener((obs, o, n) -> {
+            String q = normalize(n);
+            shown.setPredicate(e -> q.isEmpty() || normalize(e.getName()).contains(q));
+        });
+
+        Label info = new Label("Escolha o registro que vai permanecer. Os documentos que usam \""
+                + nullToEmpty(source.getName()) + "\" passarão a apontar para ele.");
+        info.setWrapText(true);
+
+        Dialog<Entity> dialog = new Dialog<>();
+        dialog.initOwner(entityTable.getScene().getWindow());
+        dialog.setTitle("Mesclar em…");
+        dialog.setHeaderText("Mesclar \"" + nullToEmpty(source.getName()) + "\" em:");
+        dialog.getDialogPane().setContent(new VBox(8, info, search, list));
+        dialog.getDialogPane().setPrefWidth(460);
+        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+        dialog.getDialogPane().lookupButton(ButtonType.OK).disableProperty()
+                .bind(list.getSelectionModel().selectedItemProperty().isNull());
+        list.setOnMouseClicked(ev -> {
+            if (ev.getClickCount() == 2 && list.getSelectionModel().getSelectedItem() != null) {
+                ((Button) dialog.getDialogPane().lookupButton(ButtonType.OK)).fire();
+            }
+        });
+        dialog.setResultConverter(b -> b == ButtonType.OK ? list.getSelectionModel().getSelectedItem() : null);
+        javafx.application.Platform.runLater(search::requestFocus);
+        return dialog.showAndWait();
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────
@@ -468,14 +581,14 @@ public class EntityBrowserController {
         };
     }
 
-    private static String lifespan(Entity entity) {
+    static String lifespan(Entity entity) {
         if (!(entity instanceof Pessoa p)) return "";
         if (p.getDataNascimento() == null && p.getDataObito() == null) return "";
         Function<LocalDate, String> year = d -> d == null ? "?" : String.valueOf(d.getYear());
         return " · " + year.apply(p.getDataNascimento()) + " – " + year.apply(p.getDataObito());
     }
 
-    private static String formatDate(LocalDate date) {
+    static String formatDate(LocalDate date) {
         return date == null ? "" : EntityFormController.DATE_FORMAT.format(date);
     }
 

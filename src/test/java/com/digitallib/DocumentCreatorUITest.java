@@ -329,7 +329,6 @@ public class DocumentCreatorUITest {
         log("Filling Publisher info...");
         fillField(robot, "#editoraField", "Agir");
         fillField(robot, "#anoPubliField", "1990");
-        fillField(robot, "#lugarPublicacaoText", "Rio de Janeiro");
         sleep(delay);
 
         log("Enabling edicaoCheckBox to allow setting edition...");

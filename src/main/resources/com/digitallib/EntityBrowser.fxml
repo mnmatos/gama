@@ -41,18 +41,14 @@
             </placeholder>
         </TableView>
 
-        <HBox spacing="10" alignment="CENTER_LEFT">
-            <Label fx:id="countLabel"/>
-            <Region HBox.hgrow="ALWAYS"/>
-            <Button fx:id="removeButton" text="Remover" onAction="#handleRemove"/>
-        </HBox>
+        <Label fx:id="countLabel" styleClass="muted"/>
     </VBox>
 
     <StackPane minWidth="320" styleClass="detail-pane">
         <Label fx:id="emptyLabel" text="Selecione um registro para ver os detalhes." styleClass="muted"/>
 
         <!-- Read-only view -->
-        <ScrollPane fx:id="detailScroll" fitToWidth="true" visible="false">
+        <ScrollPane fx:id="detailScroll" fitToWidth="true" visible="false" styleClass="detail-scroll">
             <VBox fx:id="detailBox" spacing="10">
                 <padding><Insets top="16" right="16" bottom="16" left="16"/></padding>
             </VBox>
@@ -60,7 +56,7 @@
 
         <!-- Edit / create -->
         <VBox fx:id="editView" visible="false">
-            <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS">
+            <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS" styleClass="detail-scroll">
                 <VBox fx:id="formHolder">
                     <padding><Insets top="12" right="16" bottom="12" left="16"/></padding>
                 </VBox>
