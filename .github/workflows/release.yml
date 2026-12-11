@@ -61,3 +61,14 @@ jobs:
           files: |
             ${{ env.ZIP_NAME }}
             ${{ env.MSI_PATH }}
+
+  # ── Point the landing page (docs/index.html) at the new version ────────────
+  # Called directly because releases created with GITHUB_TOKEN don't trigger
+  # other workflows' `on: release` events.
+  update-landing-page:
+    needs: build-and-release
+    uses: ./.github/workflows/update-landing-version.yml
+    with:
+      version: ${{ github.ref_name }}
+    permissions:
+      contents: write
