@@ -173,3 +173,105 @@
     -fx-font-weight: bold;
     -fx-text-fill: #111827;
 }
+
+/* ── Search and filters ──────────────────────────────────────────────────── */
+.search-group > .text-field {
+    -fx-background-radius: 3 0 0 3;
+}
+
+.search-group > .combo-box {
+    -fx-background-radius: 0 3 3 0;
+}
+
+.button.filter-active {
+    -fx-base: #dbe4f3;
+    -fx-text-fill: #1d4ed8;
+    -fx-font-weight: bold;
+}
+
+.text-field.invalid {
+    -fx-border-color: #dc2626;
+    -fx-border-radius: 3;
+}
+
+.small {
+    -fx-font-size: 11px;
+}
+
+.link-button {
+    -fx-background-color: transparent;
+    -fx-text-fill: #1d4ed8;
+    -fx-padding: 0;
+    -fx-cursor: hand;
+}
+
+.uncertain-date {
+    -fx-text-fill: #92400e;
+    -fx-font-style: italic;
+}
+
+.excerpt Text {
+    -fx-fill: #6b7280;
+    -fx-font-size: 11px;
+}
+
+.excerpt .excerpt-match {
+    -fx-fill: #111827;
+    -fx-font-weight: bold;
+}
+
+/* Date popup */
+.popup-panel {
+    -fx-background-color: white;
+    -fx-background-radius: 8;
+    -fx-border-color: #d1d5db;
+    -fx-border-radius: 8;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.18), 14, 0, 0, 4);
+}
+
+.popup-title {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #111827;
+}
+
+.popup-footer {
+    -fx-border-color: #e5e7eb;
+    -fx-border-width: 1 0 0 0;
+    -fx-padding: 10 0 0 0;
+}
+
+.pill {
+    -fx-background-radius: 12;
+}
+
+.year-chart {
+    -fx-border-color: #d1d5db;
+    -fx-border-width: 0 0 1 0;
+    -fx-cursor: hand;
+}
+
+.year-bar {
+    -fx-background-color: #cbd5e1;
+    -fx-background-radius: 2 2 0 0;
+}
+
+.year-bar.selected {
+    -fx-background-color: #1d4ed8;
+}
+
+/* Pessoas filter panel */
+.filter-scroll,
+.filter-scroll > .viewport {
+    -fx-background-color: #f9fafb;
+}
+
+.filter-scroll {
+    -fx-border-color: #e5e7eb;
+    -fx-border-width: 0 1 0 0;
+}
+
+.filter-section-title {
+    -fx-font-weight: bold;
+    -fx-text-fill: #374151;
+}

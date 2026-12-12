@@ -11,6 +11,7 @@ import com.digitallib.model.Documento;
 import com.digitallib.model.entity.Entity;
 import com.digitallib.model.entity.EntityType;
 import com.digitallib.model.entity.Pessoa;
+import com.digitallib.search.PessoaFilter;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.SimpleObjectProperty;
@@ -22,6 +23,7 @@ import javafx.fxml.FXML;
 import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -35,10 +37,13 @@ import java.text.Collator;
 import java.text.Normalizer;
 import java.time.LocalDate;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -63,6 +68,10 @@ public class EntityBrowserController {
     @FXML private Label titleLabel;
     @FXML private Button newButton;
     @FXML private TextField searchField;
+    @FXML private ToggleButton filtersToggle;
+    @FXML private ScrollPane filterScroll;
+    @FXML private FlowPane activeFilters;
+    @FXML private Button showDocumentsButton;
     @FXML private TableView<Entity> entityTable;
     @FXML private TableColumn<Entity, String> colNome;
     @FXML private TableColumn<Entity, LocalDate> colNascimento;
@@ -87,6 +96,8 @@ public class EntityBrowserController {
 
     private Consumer<Documento> onOpenDocument = doc -> { };
     private Runnable onDataChanged = () -> { };
+    private BiConsumer<String, Set<String>> onShowDocuments = (label, ids) -> { };
+    private final PessoaFilterPanel filterPanel = new PessoaFilterPanel();
 
     @FXML
     private void initialize() {
@@ -134,6 +145,12 @@ public class EntityBrowserController {
 
         searchField.textProperty().addListener((obs, o, n) -> applyFilter());
 
+        filterScroll.setContent(filterPanel);
+        filterPanel.setOnChange(this::applyFilter);
+        filterPanel.disableProperty().bind(editing);
+        filtersToggle.disableProperty().bind(editing);
+        filtersToggle.selectedProperty().addListener((obs, o, n) -> updateFilterPanelVisibility());
+
         // While a form is open, the rest of the view is locked so edits can't be lost by accident
         entityTable.disableProperty().bind(editing);
         searchField.disableProperty().bind(editing);
@@ -158,6 +175,11 @@ public class EntityBrowserController {
         this.onDataChanged = onDataChanged;
     }
 
+    /** Called with a label and the ids of the people now listed, to show their documents. */
+    public void setOnShowDocuments(BiConsumer<String, Set<String>> onShowDocuments) {
+        this.onShowDocuments = onShowDocuments;
+    }
+
     /** True while a record is being created or edited. */
     public ReadOnlyBooleanProperty editingProperty() {
         return editing.getReadOnlyProperty();
@@ -167,9 +189,12 @@ public class EntityBrowserController {
     public void setData(List<Documento> documentos, List<Entity> entities) {
         this.allEntities = List.copyOf(entities);
         this.references = EntityReferences.build(documentos);
+        filterPanel.setData(allEntities.stream()
+                .filter(e -> e instanceof Pessoa).map(e -> (Pessoa) e).toList(), references);
         String selectedId = Optional.ofNullable(entityTable.getSelectionModel().getSelectedItem())
                 .map(Entity::getId).orElse(null);
         reloadItems();
+        applyFilter(); // the Pessoas filters read the new references
         if (!selectByIdInTable(selectedId) && !editing.get()) showDetail(null);
         entityTable.refresh(); // document counts may have changed
     }
@@ -185,6 +210,7 @@ public class EntityBrowserController {
         applyType();
         searchField.clear();
         reloadItems();
+        applyFilter();
         entityTable.getSelectionModel().clearSelection();
         showDetail(null);
     }
@@ -195,8 +221,11 @@ public class EntityBrowserController {
         if (entity == null) return false;
         showType(entity.getType());
         if (!selectByIdInTable(entityId)) {
-            searchField.clear(); // it was hidden by the search filter
-            selectByIdInTable(entityId);
+            searchField.clear(); // it was hidden by the search filter…
+            if (!selectByIdInTable(entityId)) {
+                filterPanel.clearAll(); // …or by the Pessoas filters
+                selectByIdInTable(entityId);
+            }
         }
         return true;
     }
@@ -209,6 +238,15 @@ public class EntityBrowserController {
         colNascimento.setVisible(pessoa);
         colObito.setVisible(pessoa);
         colLocal.setVisible(pessoa);
+        filtersToggle.setVisible(pessoa);
+        filtersToggle.setManaged(pessoa);
+        updateFilterPanelVisibility();
+    }
+
+    private void updateFilterPanelVisibility() {
+        boolean show = type == EntityType.PESSOA && filtersToggle.isSelected();
+        filterScroll.setVisible(show);
+        filterScroll.setManaged(show);
     }
 
     private void reloadItems() {
@@ -218,11 +256,65 @@ public class EntityBrowserController {
 
     private void applyFilter() {
         String q = normalize(searchField.getText());
-        filtered.setPredicate(e -> q.isEmpty()
+        // The Pessoas filters apply only while Pessoas is shown
+        PessoaFilter people = type == EntityType.PESSOA ? filterPanel.filter() : PessoaFilter.NONE;
+        EntityReferences refs = references;
+        filtered.setPredicate(e -> (q.isEmpty()
                 || normalize(e.getName()).contains(q)
                 || normalize(e.getDescription()).contains(q)
-                || (e instanceof Pessoa p && normalize(p.getLocalNascimento()).contains(q)));
+                || (e instanceof Pessoa p && normalize(p.getLocalNascimento()).contains(q)))
+                && (people.isEmpty() || (e instanceof Pessoa p && people.test(p, refs))));
         updateCount();
+        updateActiveFilters(people);
+    }
+
+    /** One tag per active Pessoas filter, and the link to the listed people's documents. */
+    private void updateActiveFilters(PessoaFilter people) {
+        List<Node> chips = new java.util.ArrayList<>();
+        if (!people.isEmpty()) {
+            filterPanel.forEachActive((text, onRemove) -> chips.add(filterChip(text, onRemove)));
+            Hyperlink clearAll = new Hyperlink("Limpar filtros");
+            clearAll.setOnAction(e -> filterPanel.clearAll());
+            chips.add(clearAll);
+        }
+        activeFilters.getChildren().setAll(chips);
+        activeFilters.setVisible(!chips.isEmpty());
+        activeFilters.setManaged(!chips.isEmpty());
+
+        boolean narrowed = type == EntityType.PESSOA && (!people.isEmpty() || !searchField.getText().isBlank());
+        int shown = filtered.size();
+        boolean showLink = narrowed && shown > 0;
+        showDocumentsButton.setVisible(showLink);
+        showDocumentsButton.setManaged(showLink);
+        if (showLink) {
+            showDocumentsButton.setText(shown == 1
+                    ? "Ver documentos desta pessoa →"
+                    : "Ver documentos destas " + shown + " pessoas →");
+        }
+    }
+
+    private Node filterChip(String text, Runnable onRemove) {
+        Label name = new Label(text);
+        name.getStyleClass().add("chip-name");
+        Button remove = new Button("×");
+        remove.getStyleClass().add("chip-remove");
+        remove.setAccessibleText("Remover filtro " + text);
+        remove.setOnAction(e -> onRemove.run());
+        HBox chip = new HBox(2, name, remove);
+        chip.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        chip.getStyleClass().add("chip");
+        return chip;
+    }
+
+    @FXML
+    private void handleShowDocuments() {
+        Set<String> ids = new LinkedHashSet<>();
+        for (Entity e : filtered) ids.add(e.getId());
+        if (ids.isEmpty()) return;
+        String label = ids.size() == 1
+                ? "Pessoa: " + filtered.get(0).getName()
+                : "Pessoas filtradas (" + ids.size() + ")";
+        onShowDocuments.accept(label, ids);
     }
 
     private void updateCount() {

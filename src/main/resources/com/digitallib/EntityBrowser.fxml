@@ -12,9 +12,14 @@
 <SplitPane xmlns="http://javafx.com/javafx"
            xmlns:fx="http://javafx.com/fxml"
            fx:controller="com.digitallib.EntityBrowserController"
-           dividerPositions="0.5">
+           dividerPositions="0.6">
 
-    <VBox spacing="8" minWidth="320">
+    <HBox minWidth="320">
+    <!-- Pessoas only: filter panel, opened with the "Filtros" button. Filled in by the controller. -->
+    <ScrollPane fx:id="filterScroll" fitToWidth="true" hbarPolicy="NEVER" visible="false" managed="false"
+                minWidth="220" prefWidth="240" styleClass="filter-scroll"/>
+
+    <VBox spacing="8" minWidth="320" HBox.hgrow="ALWAYS">
         <padding><Insets top="10" right="10" bottom="10" left="10"/></padding>
 
         <HBox spacing="10" alignment="CENTER_LEFT">
@@ -23,7 +28,13 @@
             <Button fx:id="newButton" text="Novo" onAction="#handleNew" styleClass="accent"/>
         </HBox>
 
-        <TextField fx:id="searchField" promptText="Pesquisar por nome, descrição ou local…"/>
+        <HBox spacing="8" alignment="CENTER_LEFT">
+            <TextField fx:id="searchField" HBox.hgrow="ALWAYS" promptText="Pesquisar por nome, descrição ou local…"/>
+            <ToggleButton fx:id="filtersToggle" text="Filtros"/>
+        </HBox>
+
+        <!-- One removable tag per active filter; hidden while there are none -->
+        <FlowPane fx:id="activeFilters" hgap="6" vgap="6" visible="false" managed="false"/>
 
         <TableView fx:id="entityTable" VBox.vgrow="ALWAYS">
             <columns>
@@ -41,8 +52,13 @@
             </placeholder>
         </TableView>
 
-        <Label fx:id="countLabel" styleClass="muted"/>
+        <HBox spacing="10" alignment="CENTER_LEFT">
+            <Label fx:id="countLabel" styleClass="muted"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="showDocumentsButton" onAction="#handleShowDocuments" visible="false" managed="false"/>
+        </HBox>
     </VBox>
+    </HBox>
 
     <StackPane minWidth="320" styleClass="detail-pane">
         <Label fx:id="emptyLabel" text="Selecione um registro para ver os detalhes." styleClass="muted"/>

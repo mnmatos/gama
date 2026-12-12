@@ -92,21 +92,23 @@
                             <padding><Insets top="10" right="10" bottom="0" left="10"/></padding>
                             <Label text="Documentos" styleClass="view-title"/>
                         </HBox>
-                        <HBox spacing="10" alignment="CENTER_LEFT" styleClass="filter-bar">
+                        <VBox spacing="8" styleClass="filter-bar">
                             <padding>
                                 <Insets top="10" right="10" bottom="10" left="10"/>
                             </padding>
-
-                            <Label text="Testemunho"/>
-                            <ComboBox fx:id="testemunhoFilter" prefWidth="150"/>
-
-                            <Label text="Série"/>
-                            <ComboBox fx:id="classeFilter" prefWidth="200"/>
-
-                            <Region HBox.hgrow="ALWAYS"/>
-
-                            <TextField fx:id="filtroCodigo" prefWidth="260" promptText="Pesquisar código ou título…"/>
-                        </HBox>
+                            <HBox spacing="8" alignment="CENTER_LEFT">
+                                <HBox styleClass="search-group" HBox.hgrow="ALWAYS" minWidth="260" maxWidth="560">
+                                    <TextField fx:id="filtroCodigo" HBox.hgrow="ALWAYS" promptText="Pesquisar…"/>
+                                    <ComboBox fx:id="searchScope" prefWidth="170"/>
+                                </HBox>
+                                <ComboBox fx:id="classeFilter" prefWidth="200"/>
+                                <ComboBox fx:id="testemunhoFilter" prefWidth="150"/>
+                                <Button fx:id="dateButton" text="Data ▾" onAction="#handleDateFilter"/>
+                            </HBox>
+                            <!-- One removable tag per active filter; hidden while there are none -->
+                            <FlowPane fx:id="activeFilters" hgap="6" vgap="6" alignment="CENTER_LEFT"
+                                      visible="false" managed="false"/>
+                        </VBox>
                     </VBox>
                 </top>
 
@@ -117,6 +119,7 @@
                             <TableColumn fx:id="colCodigo" text="Código"/>
                             <TableColumn fx:id="colTitulo" text="Título"/>
                             <TableColumn fx:id="colAutores" text="Autor(a)"/>
+                            <TableColumn fx:id="colData" text="Data"/>
                             <TableColumn fx:id="colSerie" text="Série"/>
                             <TableColumn fx:id="colEncontradoEm" text="Encontrado em"/>
                             <TableColumn fx:id="colAcoes" text="Ações"/>

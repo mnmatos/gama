@@ -14,9 +14,19 @@ import com.digitallib.model.Documento;
 import com.digitallib.model.MultiSourcedDocument;
 import com.digitallib.model.entity.Entity;
 import com.digitallib.model.entity.EntityType;
+import com.digitallib.search.DateField;
+import com.digitallib.search.DateRangeFilter;
+import com.digitallib.search.DateSpan;
+import com.digitallib.search.DocumentSearch;
+import com.digitallib.search.TextNormalizer;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.collections.transformation.SortedList;
+import javafx.scene.layout.VBox;
+import javafx.scene.text.Text;
+import javafx.scene.text.TextFlow;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.fxml.Initializable;
@@ -41,6 +51,10 @@ public class DocumentListController implements Initializable {
     @FXML private ComboBox<String> testemunhoFilter;
     @FXML private ComboBox<String> classeFilter;
     @FXML private TextField filtroCodigo;
+    @FXML private ComboBox<DocumentSearch.Scope> searchScope;
+    @FXML private Button dateButton;
+    @FXML private FlowPane activeFilters;
+    @FXML private TableColumn<Documento, DateSpan> colData;
     @FXML private Label numDocField;
     @FXML private TableView<Documento> tabelaPoemas;
     @FXML private TableColumn<Documento, String> colTradicao;
@@ -72,6 +86,23 @@ public class DocumentListController implements Initializable {
     private List<Documento> documentos = new ArrayList<>();
     private Map<String, String> groupTitles = new HashMap<>();
     private Map<String, Entity> entitiesById = new HashMap<>();
+
+    /** The filtered documents; the table shows them through a SortedList so header sorting survives re-filtering. */
+    private final ObservableList<Documento> shownDocs = FXCollections.observableArrayList();
+    private DocumentSearch search = new DocumentSearch(id -> null);
+    private DateRangeFilter dateFilter;
+    private PeopleFilter peopleFilter;
+
+    /** Documents that cite any of these entities, set from the Pessoas filters. */
+    private record PeopleFilter(String label, Set<String> ids) {
+        boolean test(Documento d) {
+            return anyIn(d.getAutores()) || anyIn(d.getAutoresPubli()) || anyIn(d.getCitacoes());
+        }
+
+        private boolean anyIn(List<String> refs) {
+            return refs != null && refs.stream().anyMatch(ids::contains);
+        }
+    }
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
@@ -112,6 +143,7 @@ public class DocumentListController implements Initializable {
 
         entityBrowserController.setOnOpenDocument(this::openDocumentCreator);
         entityBrowserController.setOnDataChanged(this::refreshTable);
+        entityBrowserController.setOnShowDocuments(this::showDocumentsFor);
         showSection(null);
     }
 
@@ -138,6 +170,13 @@ public class DocumentListController implements Initializable {
         }
     }
 
+    /** Opens Documentos filtered to the documents that cite any of these entities. */
+    private void showDocumentsFor(String label, Set<String> entityIds) {
+        peopleFilter = new PeopleFilter(label, Set.copyOf(entityIds));
+        navGroup.selectToggle(navDocumentos);
+        applyFilters();
+    }
+
     @FXML private void showDocumentos() { navGroup.selectToggle(navDocumentos); }
     @FXML private void showPessoas() { navGroup.selectToggle(navPessoas); }
     @FXML private void showInstituicoes() { navGroup.selectToggle(navInstituicoes); }
@@ -156,8 +195,13 @@ public class DocumentListController implements Initializable {
         classeFilter.setItems(FXCollections.observableArrayList(classes));
         classeFilter.getSelectionModel().select(0);
 
+        searchScope.setItems(FXCollections.observableArrayList(DocumentSearch.Scope.values()));
+        searchScope.getSelectionModel().select(DocumentSearch.Scope.CODE_TITLE);
+        searchScope.setTooltip(new Tooltip("Onde pesquisar"));
+
         // Listeners
         filtroCodigo.textProperty().addListener((obs, oldVal, newVal) -> applyFilters());
+        searchScope.valueProperty().addListener((obs, oldVal, newVal) -> applyFilters());
         classeFilter.getSelectionModel().selectedIndexProperty().addListener((obs, oldVal, newVal) -> {
             updateTestemunhoVisibility(newVal.intValue());
             applyFilters();
@@ -229,8 +273,63 @@ public class DocumentListController implements Initializable {
             return new SimpleStringProperty(groupTitles.getOrDefault(grupoId, ""));
         });
 
+        SortedList<Documento> sorted = new SortedList<>(shownDocs);
+        sorted.comparatorProperty().bind(tabelaPoemas.comparatorProperty());
+        tabelaPoemas.setItems(sorted);
+
         colCodigo.setCellValueFactory(cellData -> new SimpleStringProperty(cellData.getValue().getCodigo()));
         colTitulo.setCellValueFactory(cellData -> new SimpleStringProperty(cellData.getValue().getTitulo()));
+        // Title, plus the bit of transcription that matched when the search looked there
+        colTitulo.setCellFactory(column -> new TableCell<>() {
+            @Override
+            protected void updateItem(String title, boolean empty) {
+                super.updateItem(title, empty);
+                setText(null);
+                if (empty || getTableRow() == null || getTableRow().getItem() == null) {
+                    setGraphic(null);
+                    return;
+                }
+                Label titleLabel = new Label(title == null ? "" : title);
+                titleLabel.setWrapText(true);
+                TextNormalizer.Excerpt excerpt = search.transcriptionExcerpt(getTableRow().getItem(),
+                        TextNormalizer.normalize(filtroCodigo.getText()), searchScope.getValue());
+                if (excerpt == null) {
+                    setGraphic(titleLabel);
+                    return;
+                }
+                Text match = new Text(excerpt.match());
+                match.getStyleClass().add("excerpt-match");
+                TextFlow flow = new TextFlow(new Text(excerpt.before()), match, new Text(excerpt.after()));
+                flow.getStyleClass().add("excerpt");
+                flow.setMaxHeight(32);
+                setGraphic(new VBox(2, titleLabel, flow));
+            }
+        });
+
+        colData.setCellValueFactory(cellData -> new SimpleObjectProperty<>(
+                DateField.DOCUMENT_DATE.spanOf(cellData.getValue())));
+        colData.setComparator(Comparator.nullsLast(
+                Comparator.comparing(DateSpan::start).thenComparing(DateSpan::end)));
+        colData.setCellFactory(column -> new TableCell<>() {
+            @Override
+            protected void updateItem(DateSpan span, boolean empty) {
+                super.updateItem(span, empty);
+                getStyleClass().remove("uncertain-date");
+                setTooltip(null);
+                if (empty || span == null) {
+                    setText(null);
+                    return;
+                }
+                setText(span.format());
+                if (span.approximate()) {
+                    getStyleClass().add("uncertain-date");
+                    setTooltip(new Tooltip(span.precision() == DateSpan.Precision.DAY
+                            ? "Data incerta" : "Data incerta · " + span.describePrecision()));
+                } else if (span.precision() != DateSpan.Precision.DAY) {
+                    setTooltip(new Tooltip(span.describePrecision()));
+                }
+            }
+        });
         // Author names link to the person's record in the Pessoas section
         colAutores.setCellValueFactory(cellData -> new SimpleObjectProperty<>(cellData.getValue().getAutores()));
         colAutores.setSortable(false);
@@ -319,6 +418,8 @@ public class DocumentListController implements Initializable {
         for (Entity entity : entities) {
             entitiesById.putIfAbsent(entity.getId(), entity);
         }
+        Map<String, Entity> names = entitiesById;
+        search = new DocumentSearch(id -> Optional.ofNullable(names.get(id)).map(Entity::getName).orElse(null));
         applyFilters();
         tabelaPoemas.refresh(); // author names may have changed even if the documents did not
         entityBrowserController.setData(documentos, entities);
@@ -332,20 +433,109 @@ public class DocumentListController implements Initializable {
         }
     }
 
-    private void applyFilters() {
-        String codigoTxt = filtroCodigo.getText();
-        String codigoTxtLower = codigoTxt.toLowerCase();
+    /** Every filter but the date one; the date popup counts and charts over what these keep. */
+    private java.util.function.Predicate<Documento> filtersExceptDate() {
+        String query = TextNormalizer.normalize(filtroCodigo.getText());
+        DocumentSearch.Scope scope = searchScope.getValue();
+        DocumentSearch currentSearch = search;
         int classeIdx = classeFilter.getSelectionModel().getSelectedIndex();
         int testIdx = testemunhoFilter.getSelectionModel().getSelectedIndex();
+        PeopleFilter people = peopleFilter;
+        return d -> currentSearch.matches(d, query, scope)
+                && (classeIdx < 1 || d.getClasseProducao().equals(categoryManager.getClasseForIndex(classeIdx - 1)))
+                && (testIdx < 1 || d.isInedito() == (testIdx == 1))
+                && (people == null || people.test(d));
+    }
+
+    private void applyFilters() {
+        java.util.function.Predicate<Documento> others = filtersExceptDate();
+        DateRangeFilter date = dateFilter;
         List<Documento> docs = documentos.stream()
-                .filter(d -> codigoTxt.isEmpty()
-                        || d.getCodigo().toLowerCase().contains(codigoTxtLower)
-                        || (d.getTitulo() != null && d.getTitulo().toLowerCase().contains(codigoTxtLower)))
-                .filter(d -> classeIdx < 1 || d.getClasseProducao().equals(categoryManager.getClasseForIndex(classeIdx - 1)))
-                .filter(d -> testIdx < 1 || d.isInedito() == (testIdx == 1))
+                .filter(others)
+                .filter(d -> date == null || date.test(d))
                 .toList();
-        tabelaPoemas.setItems(FXCollections.observableArrayList(docs));
+        shownDocs.setAll(docs);
         numDocField.setText(String.format("Número de documentos: %d", docs.size()));
+        updateDateButton();
+        updateActiveFilters();
+        tabelaPoemas.refresh(); // transcription excerpts depend on the query, not only on the rows
+    }
+
+    @FXML
+    private void handleDateFilter() {
+        List<Documento> candidates = documentos.stream().filter(filtersExceptDate()).toList();
+        new DateRangePopup(candidates, dateFilter, f -> {
+            dateFilter = f;
+            applyFilters();
+        }).show(dateButton);
+    }
+
+    private void updateDateButton() {
+        dateButton.getStyleClass().remove("filter-active");
+        if (dateFilter == null) {
+            dateButton.setText("Data ▾");
+        } else {
+            dateButton.setText(dateFilter.describe().replaceFirst("^Data ", "Data: ").split(" · ")[0] + " ▾");
+            dateButton.getStyleClass().add("filter-active");
+        }
+    }
+
+    /** One tag per active filter, each with an × that turns that filter off. */
+    private void updateActiveFilters() {
+        List<Node> chips = new ArrayList<>();
+        String text = filtroCodigo.getText().trim();
+        if (!text.isEmpty()) {
+            chips.add(filterChip("“" + text + "” em " + searchScope.getValue().toString().toLowerCase(), filtroCodigo::clear));
+        }
+        if (classeFilter.getSelectionModel().getSelectedIndex() > 0) {
+            chips.add(filterChip("Série: " + classeFilter.getValue(), () -> classeFilter.getSelectionModel().select(0)));
+        }
+        if (testemunhoFilter.getSelectionModel().getSelectedIndex() > 0) {
+            chips.add(filterChip(testemunhoFilter.getValue(), () -> testemunhoFilter.getSelectionModel().select(0)));
+        }
+        if (dateFilter != null) {
+            chips.add(filterChip(dateFilter.describe(), () -> {
+                dateFilter = null;
+                applyFilters();
+            }));
+        }
+        if (peopleFilter != null) {
+            chips.add(filterChip(peopleFilter.label(), () -> {
+                peopleFilter = null;
+                applyFilters();
+            }));
+        }
+        if (!chips.isEmpty()) {
+            Hyperlink clearAll = new Hyperlink("Limpar tudo");
+            clearAll.setOnAction(e -> clearAllFilters());
+            chips.add(clearAll);
+        }
+        activeFilters.getChildren().setAll(chips);
+        activeFilters.setVisible(!chips.isEmpty());
+        activeFilters.setManaged(!chips.isEmpty());
+    }
+
+    private Node filterChip(String text, Runnable onRemove) {
+        Label name = new Label(text);
+        name.getStyleClass().add("chip-name");
+        Button remove = new Button("×");
+        remove.getStyleClass().add("chip-remove");
+        remove.setAccessibleText("Remover filtro " + text);
+        remove.setOnAction(e -> onRemove.run());
+        HBox chip = new HBox(2, name, remove);
+        chip.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        chip.getStyleClass().add("chip");
+        return chip;
+    }
+
+    private void clearAllFilters() {
+        // Reset the fields that feed applyFilters before it runs for the last of them
+        dateFilter = null;
+        peopleFilter = null;
+        classeFilter.getSelectionModel().select(0);
+        testemunhoFilter.getSelectionModel().select(0);
+        filtroCodigo.clear();
+        applyFilters();
     }
 
     private void openDocumentCreator(Documento doc) {
