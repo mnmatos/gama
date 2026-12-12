@@ -89,14 +89,27 @@ public final class DocumentSearch {
 
         String other(Documento d) {
             if (other == null) {
-                List<String> parts = new ArrayList<>();
-                parts.add(nvl(d.getDescricao()));
-                parts.add(nvl(d.getEncontradoEm()));
-                parts.add(nvl(d.getInstituicaoCustodia()));
-                parts.add(nvl(d.getTituloPublicacao()));
-                for (List<String> ids : List.of(nvlList(d.getAutores()), nvlList(d.getAutoresPubli()), nvlList(d.getCitacoes()))) {
-                    for (String id : ids) parts.add(nvl(entityName.apply(id)));
-                }
+                List<String> parts = new ArrayList<>(List.of(
+                        nvl(d.getDescricao()),
+                        nvl(d.getTestemunho()),
+                        nvl(d.getEncontradoEm()),
+                        nvl(d.getInstituicaoCustodia()),
+                        nvl(d.getDataAproximada()),
+                        nvl(d.getTituloPublicacao()),
+                        nvl(d.getSubtituloPublicacao()),
+                        nvl(d.getEditora()),
+                        nvl(d.getVolume()),
+                        nvl(d.getSecao()),
+                        nvl(d.getTema()),
+                        nvl(d.getGrupo())));
+                parts.addAll(nvlList(d.getPalavrasChave()));
+                // people and the place of publication are stored as ids: search their names
+                List<String> ids = new ArrayList<>();
+                ids.addAll(nvlList(d.getAutores()));
+                ids.addAll(nvlList(d.getAutoresPubli()));
+                ids.addAll(nvlList(d.getCitacoes()));
+                if (d.getLugarPublicacao() != null) ids.add(d.getLugarPublicacao());
+                for (String id : ids) parts.add(nvl(entityName.apply(id)));
                 other = TextNormalizer.normalize(join(parts));
             }
             return other;

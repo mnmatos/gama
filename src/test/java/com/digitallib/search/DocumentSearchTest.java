@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class DocumentSearchTest {
 
     private final Documento doc = new Documento();
-    private final DocumentSearch search = new DocumentSearch(Map.of("p1", "Helena Duarte")::get);
+    private final DocumentSearch search = new DocumentSearch(Map.of("p1", "Helena Duarte", "l1", "Salvador")::get);
 
     DocumentSearchTest() {
         doc.setCodigo("01d.0007");
@@ -69,5 +69,18 @@ class DocumentSearchTest {
         Documento empty = new Documento();
         assertFalse(search.matches(empty, "x", ALL));
         assertNull(search.transcriptionExcerpt(empty, "x", ALL));
+    }
+
+    @Test
+    void allFieldsCoversPublicationDetailsKeywordsAndPlace() {
+        doc.setTestemunho("Datiloscrito");
+        doc.setSubtituloPublicacao("Suplemento cultural");
+        doc.setEditora("Edições Macunaíma");
+        doc.setPalavrasChave(List.of("encenação"));
+        doc.setLugarPublicacao("l1");
+        for (String q : List.of("datiloscrito", "suplemento", "macunaima", "encenacao", "salvador")) {
+            assertTrue(finds(q, ALL), q);
+            assertFalse(finds(q, CODE_TITLE), q);
+        }
     }
 }

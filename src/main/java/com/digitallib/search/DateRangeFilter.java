@@ -34,13 +34,22 @@ public record DateRangeFilter(DateField field, DateSpan from, DateSpan to,
     public boolean test(Documento documento) {
         DateSpan span = field.spanOf(documento);
         if (onlyUndated) return span == null;
-        if (span == null) return includeUndated;
+        // with no range there is nothing for an undated document to fall outside of
+        if (span == null) return includeUndated || (from == null && to == null);
         if (span.approximate() && !includeApproximate) return false;
         LocalDate lo = from == null ? LocalDate.MIN : from.start();
         LocalDate hi = to == null ? LocalDate.MAX : to.end();
         return includePartial
                 ? !span.start().isAfter(hi) && !span.end().isBefore(lo)
                 : !span.start().isBefore(lo) && !span.end().isAfter(hi);
+    }
+
+    /**
+     * True when the filter keeps every document: no bounds, not "only undated", and approximate
+     * dates kept. Unchecking "approximate" with no bounds is still a filter.
+     */
+    public boolean keepsEverything() {
+        return !onlyUndated && from == null && to == null && includeApproximate;
     }
 
     /** Short text for the filter's tag, e.g. "Data 1960–1969" or "Data até 05/1966 · sem datas incertas". */
@@ -56,13 +65,14 @@ public record DateRangeFilter(DateField field, DateSpan from, DateSpan to,
         } else if (to != null) {
             range = "até " + to.formatPlain();
         } else {
-            range = "qualquer";
+            range = null; // no bounds: only the options below filter
         }
         List<String> notes = new ArrayList<>();
         if (!includeApproximate) notes.add("sem datas incertas");
-        if (!includePartial) notes.add("só datas dentro do intervalo");
-        if (includeUndated) notes.add("inclui sem data");
+        if (range != null && !includePartial) notes.add("só datas dentro do intervalo");
+        if (range != null && includeUndated) notes.add("inclui sem data");
         String label = DateField.DOCUMENT_DATE.equals(field) ? "Data" : field.label();
+        if (range == null) return label + ": " + (notes.isEmpty() ? "qualquer" : String.join(" · ", notes));
         return label + " " + range + (notes.isEmpty() ? "" : " · " + String.join(" · ", notes));
     }
 }

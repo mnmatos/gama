@@ -312,9 +312,8 @@ class DateRangePopup {
     private void apply() {
         draft().ifPresent(f -> {
             popup.hide();
-            // No bounds and no "only undated": nothing to filter on
-            boolean empty = !f.onlyUndated() && f.from() == null && f.to() == null;
-            onApply.accept(empty ? null : f);
+            // A filter that keeps every document is no filter: clear it rather than show a tag
+            onApply.accept(f.keepsEverything() ? null : f);
         });
     }
 }

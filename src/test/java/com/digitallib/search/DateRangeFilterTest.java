@@ -154,4 +154,25 @@ class DateRangeFilterTest {
                 parse("1960"), null, false, true, false, false).describe());
         assertEquals("Sem data", DateRangeFilter.undatedOnly().describe());
     }
+
+    @Test
+    void withoutBoundsOnlyTheApproximateOptionFilters() {
+        Documento exact = doc(null, null, "1964", false);
+        Documento approx = doc(null, null, "1964", true);
+        Documento undated = new Documento();
+
+        DateRangeFilter all = DateRangeFilter.between(null, null);
+        assertTrue(all.keepsEverything());
+        assertTrue(all.test(exact) && all.test(approx) && all.test(undated));
+
+        DateRangeFilter noApprox = new DateRangeFilter(DateField.DOCUMENT_DATE, null, null, false, true, false, false);
+        assertFalse(noApprox.keepsEverything(), "kept so the popup doesn't drop it");
+        assertTrue(noApprox.test(exact));
+        assertFalse(noApprox.test(approx));
+        assertTrue(noApprox.test(undated), "no range for it to fall outside");
+        assertEquals("Data: sem datas incertas", noApprox.describe());
+
+        assertFalse(DateRangeFilter.undatedOnly().keepsEverything());
+        assertFalse(DateRangeFilter.between(parse("1960"), null).keepsEverything());
+    }
 }
